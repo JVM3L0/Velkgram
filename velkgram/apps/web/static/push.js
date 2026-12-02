@@ -4,7 +4,6 @@
   "use strict";
 
   const DISMISS_KEY = "push-dismissed"; // per device, in localStorage
-  const HEALED_KEY = "push-healed"; // once per browser session
 
   const TEXT = {
     on: "Notificações ativadas neste aparelho.",
@@ -14,6 +13,7 @@
     enable: "Ativar notificações neste aparelho",
     disable: "Desativar neste aparelho",
     failed: "Não foi possível ativar as notificações. Tente de novo.",
+    notGranted: "Permissão não concedida. Toque em Ativar de novo quando quiser.",
     testFailed: "Não foi possível enviar a notificação de teste.",
   };
 
@@ -31,9 +31,75 @@
     return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
   }
 
-  if (typeof module !== "undefined") module.exports = { pushUiState, urlBase64ToUint8Array };
+  // One flag per login: on a shared device the next user's subscription is checked too.
+  const healedKey = (userId) => `push-healed:${userId || ""}`;
+
+  // A subscription made with another VAPID key can never receive our pushes.
+  function sameKey(subscription, key) {
+    const have = subscription.options && subscription.options.applicationServerKey;
+    if (!have) return false;
+    const bytes = new Uint8Array(have);
+    return bytes.length === key.length && bytes.every((byte, i) => byte === key[i]);
+  }
+
+  // Reuse the device's subscription when its key still matches, else make a new one.
+  async function subscribeDevice({ reg, key, post }) {
+    let subscription = await reg.pushManager.getSubscription();
+    if (subscription && !sameKey(subscription, key)) {
+      await subscription.unsubscribe(); // the server key changed: the old one is dead
+      subscription = null;
+    }
+    let created = false;
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      created = true;
+    }
+    const saved = await post("/push/subscribe", subscription.toJSON());
+    if (saved.status !== 204) {
+      // Only undo what this call made: a working subscription survives a server hiccup.
+      if (created) await subscription.unsubscribe();
+      throw new Error("not_saved");
+    }
+  }
+
+  async function enableDevice({ requestPermission, getRegistration, getKey, post }) {
+    const permission = await requestPermission(); // first, while the tap is still fresh
+    if (permission !== "granted") return "permission";
+    const reg = await getRegistration();
+    const key = await getKey();
+    await subscribeDevice({ reg, key, post });
+    return "ok";
+  }
+
+  // Tell the server about a subscription the device already has, and replace one made with
+  // an old server key. Returns what it did, for the caller and for tests.
+  async function healDevice({ reg, key, post }) {
+    const subscription = await reg.pushManager.getSubscription();
+    if (!subscription) return "none";
+    if (!sameKey(subscription, key)) {
+      await subscribeDevice({ reg, key, post });
+      return "resubscribed";
+    }
+    const status = await post("/push/status", { endpoint: subscription.endpoint });
+    if (!status.ok) return "error";
+    if ((await status.json()).subscribed) return "ok";
+    await post("/push/subscribe", subscription.toJSON());
+    return "restored";
+  }
+
+  if (typeof module !== "undefined") {
+    module.exports = {
+      pushUiState,
+      urlBase64ToUint8Array,
+      healedKey,
+      sameKey,
+      enableDevice,
+      healDevice,
+    };
+  }
   if (typeof document === "undefined") return;
 
+  const userId = document.currentScript ? document.currentScript.dataset.user : "";
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
   const stored = (storage, key) => {
@@ -64,34 +130,19 @@
   const registration = () => navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
   const currentSubscription = async () => (await registration()).pushManager.getSubscription();
 
-  function sameKey(subscription, key) {
-    const have = subscription.options && subscription.options.applicationServerKey;
-    if (!have) return false;
-    const a = new Uint8Array(have);
-    return a.length === key.length && a.every((byte, i) => byte === key[i]);
-  }
-
-  async function enable() {
-    const permission = await Notification.requestPermission(); // first, while the tap is fresh
-    if (permission !== "granted") return;
-    const reg = await registration();
+  async function serverKey() {
     const response = await fetch("/push/key", { credentials: "same-origin", redirect: "manual" });
     if (!response.ok) throw new Error("no_key");
-    const key = urlBase64ToUint8Array((await response.json()).key);
-    let subscription = await reg.pushManager.getSubscription();
-    if (subscription && !sameKey(subscription, key)) {
-      await subscription.unsubscribe(); // the server key changed: the old subscription is dead
-      subscription = null;
-    }
-    if (!subscription) {
-      subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    }
-    const saved = await post("/push/subscribe", subscription.toJSON());
-    if (saved.status !== 204) {
-      await subscription.unsubscribe();
-      throw new Error("not_saved");
-    }
+    return urlBase64ToUint8Array((await response.json()).key);
   }
+
+  const enable = () =>
+    enableDevice({
+      requestPermission: () => Notification.requestPermission(),
+      getRegistration: registration,
+      getKey: serverKey,
+      post,
+    });
 
   async function disable() {
     const subscription = await currentSubscription();
@@ -136,7 +187,7 @@
     button.disabled = true;
     message("");
     try {
-      await action();
+      if ((await action()) === "permission") message(TEXT.notGranted);
     } catch (_err) {
       message(TEXT.failed);
     } finally {
@@ -169,19 +220,19 @@
     }
   });
 
-  // A device that already has a subscription tells the server once per session, so a
-  // subscription the server dropped (or another login on a shared device) heals itself.
+  // Once per login in this tab: a subscription the server dropped, one made with an old
+  // server key (VAPID rotated), or one left by another user of a shared device heals itself.
   async function heal() {
     if (!supported || Notification.permission !== "granted") return;
-    if (stored(sessionStorage, HEALED_KEY) === "1") return;
-    const subscription = await currentSubscription();
-    if (!subscription) return;
-    const status = await post("/push/status", { endpoint: subscription.endpoint });
-    if (!status.ok) return;
-    if (!(await status.json()).subscribed) await post("/push/subscribe", subscription.toJSON());
-    store(sessionStorage, HEALED_KEY, "1");
+    const flag = healedKey(userId);
+    if (stored(sessionStorage, flag) === "1") return;
+    const result = await healDevice({ reg: await registration(), key: await serverKey(), post });
+    if (result !== "error") store(sessionStorage, flag, "1");
   }
 
   if (supported) registration().catch(() => undefined);
-  render().then(() => heal()).catch(() => undefined);
+  render()
+    .then(() => heal())
+    .then(() => render())
+    .catch(() => undefined);
 })();

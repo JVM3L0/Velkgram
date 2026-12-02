@@ -153,3 +153,14 @@ async def test_a_disabled_or_unknown_user_gets_no_push_even_with_devices() -> No
         await notifier.notify(MSG)
     assert sender.sent == []
     assert len(store.for_user(1)) == 1  # the rows stay: the user may be enabled again
+
+
+async def test_a_rejected_push_logs_the_status_so_a_key_mismatch_is_visible(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    notifier, _, store = _make("a", outcomes={_endpoint("a"): PushFailed("status_403", status=403)})
+    with caplog.at_level(logging.WARNING), pytest.raises(NotifierError):
+        await notifier.notify(MSG)
+    device_logs = [r for r in caplog.records if r.getMessage() == "push_device_failed"]
+    assert [getattr(r, "status", None) for r in device_logs] == [403]
+    assert len(store.for_user(1)) == 1  # a rejected key is not proof the device is gone

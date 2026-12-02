@@ -101,3 +101,24 @@ def test_the_http_timeout_follows_the_one_given(monkeypatch: pytest.MonkeyPatch)
     private, _ = generate_vapid_keys()
     PyWebPushSender(private, SUBJECT, timeout_s=4.0).send(SUB, "{}")
     assert calls[0]["timeout"] == 4.0
+
+
+@pytest.mark.parametrize("status", [401, 403, 500])
+def test_push_failed_carries_the_http_status(monkeypatch: pytest.MonkeyPatch, status: int) -> None:
+    def boom(**_: Any) -> None:
+        raise WebPushException("x", response=SimpleNamespace(status_code=status))
+
+    monkeypatch.setattr(push_pywebpush, "webpush", boom)
+    with pytest.raises(PushFailed) as exc:
+        _sender().send(SUB, "{}")
+    assert exc.value.status == status
+
+
+def test_push_failed_without_a_response_has_no_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    def offline(**_: Any) -> None:
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(push_pywebpush, "webpush", offline)
+    with pytest.raises(PushFailed) as exc:
+        _sender().send(SUB, "{}")
+    assert exc.value.status is None

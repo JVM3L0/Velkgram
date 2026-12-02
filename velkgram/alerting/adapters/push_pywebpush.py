@@ -29,6 +29,7 @@ class PyWebPushSender:
         # can hold the endpoint, never ends up in `__context__`.
         gone = False
         failure: str | None = None
+        failure_status: int | None = None
         try:
             webpush(
                 subscription_info={
@@ -47,9 +48,10 @@ class PyWebPushSender:
                 gone = True
             else:
                 failure = f"status_{status}" if status else "push_error"
+                failure_status = status if isinstance(status, int) else None
         except Exception as exc:
             failure = type(exc).__name__
         if gone:
             raise PushGone("gone")
         if failure is not None:
-            raise PushFailed(failure)
+            raise PushFailed(failure, failure_status)

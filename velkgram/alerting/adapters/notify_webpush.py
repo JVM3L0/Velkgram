@@ -8,7 +8,7 @@ from velkgram.alerting.domain.models import AlertMessage
 from velkgram.alerting.domain.push import PushSubscription, is_allowed_endpoint, push_payload
 from velkgram.alerting.ports.active_users import ActiveUsers
 from velkgram.alerting.ports.notifier import NotConfigured, NotifierError
-from velkgram.alerting.ports.push_sender import PushGone, PushSender
+from velkgram.alerting.ports.push_sender import PushFailed, PushGone, PushSender
 from velkgram.alerting.ports.push_subscriptions import PushSubscriptionStore
 
 log = logging.getLogger(__name__)
@@ -68,7 +68,8 @@ class WebPushNotifier:
                 await asyncio.to_thread(self._sender.send, sub, payload)
         except PushGone:
             return "gone"
-        except Exception as exc:  # includes TimeoutError; only the type name is logged
-            log.warning("push_device_failed", extra={"error": type(exc).__name__})
+        except Exception as exc:  # includes TimeoutError; never log the text of the error
+            status = exc.status if isinstance(exc, PushFailed) else None
+            log.warning("push_device_failed", extra={"error": type(exc).__name__, "status": status})
             return "failed"
         return "ok"

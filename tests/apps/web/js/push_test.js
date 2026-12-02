@@ -102,7 +102,7 @@ function pushEvent(data) {
   // ---- page script: the pure rules ---------------------------------------------------------
 
   delete global.self;
-  const { pushUiState, urlBase64ToUint8Array } = require(path.join(STATIC, "push.js"));
+  const { pushUiState, urlBase64ToUint8Array, sameKey, enableDevice, healDevice, healedKey } = require(path.join(STATIC, "push.js"));
   const state = (over) => pushUiState({ supported: true, permission: "default", subscribed: false, dismissed: false, ...over });
 
   await test("banner shows for a supported, undecided, undismissed device", () => {
@@ -126,6 +126,152 @@ function pushEvent(data) {
   await test("the application server key decodes from base64url", () => {
     const bytes = urlBase64ToUint8Array("AQID-_8");
     assert.deepEqual(Array.from(bytes), [1, 2, 3, 251, 255]);
+  });
+
+  // ---- page script: enabling and healing a device --------------------------------------------
+
+  const KEY = new Uint8Array([4, 1, 2, 3]);
+  const OTHER_KEY = new Uint8Array([4, 9, 9, 9]);
+  const EP = "https://fcm.googleapis.com/fcm/send/x";
+
+  function makeSub(key) {
+    const sub = {
+      endpoint: EP,
+      unsubscribed: false,
+      options: { applicationServerKey: key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength) },
+      toJSON: () => ({ endpoint: EP, keys: { p256dh: "p", auth: "a" } }),
+      unsubscribe: async () => { sub.unsubscribed = true; return true; },
+    };
+    return sub;
+  }
+
+  function makeReg(existing) {
+    const reg = { current: existing, subscribed: 0 };
+    reg.pushManager = {
+      getSubscription: async () => reg.current,
+      subscribe: async (options) => {
+        reg.subscribed += 1;
+        reg.current = makeSub(options.applicationServerKey);
+        return reg.current;
+      },
+    };
+    return reg;
+  }
+
+  function makePost(responses) {
+    const calls = [];
+    const post = async (url, body) => {
+      calls.push({ url, body });
+      const r = responses[url] || { status: 204, ok: true, json: async () => ({}) };
+      return { status: 204, ok: true, json: async () => ({}), ...r };
+    };
+    post.calls = calls;
+    return post;
+  }
+
+  const deps = (reg, post, permission = "granted") => ({
+    requestPermission: async () => permission,
+    getRegistration: async () => reg,
+    getKey: async () => KEY,
+    post,
+  });
+
+  await test("sameKey compares the bytes of the application server key", () => {
+    assert.ok(sameKey(makeSub(KEY), KEY));
+    assert.ok(!sameKey(makeSub(OTHER_KEY), KEY));
+    assert.ok(!sameKey({ options: {} }, KEY));
+  });
+
+  for (const permission of ["denied", "default"]) {
+    await test(`enable stops with a message when the permission is ${permission}`, async () => {
+      const reg = makeReg(null);
+      const post = makePost({});
+      assert.equal(await enableDevice(deps(reg, post, permission)), "permission");
+      assert.equal(reg.subscribed, 0);
+      assert.equal(post.calls.length, 0);
+    });
+  }
+
+  await test("enable subscribes a new device and tells the server", async () => {
+    const reg = makeReg(null);
+    const post = makePost({});
+    assert.equal(await enableDevice(deps(reg, post)), "ok");
+    assert.equal(reg.subscribed, 1);
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/subscribe"]);
+  });
+
+  await test("a server error never drops a subscription that was already there", async () => {
+    const existing = makeSub(KEY);
+    const reg = makeReg(existing);
+    const post = makePost({ "/push/subscribe": { status: 500, ok: false } });
+    await assert.rejects(enableDevice(deps(reg, post)));
+    assert.equal(existing.unsubscribed, false);
+    assert.equal(reg.subscribed, 0);
+  });
+
+  await test("a server error undoes a subscription created by this very call", async () => {
+    const reg = makeReg(null);
+    const post = makePost({ "/push/subscribe": { status: 500, ok: false } });
+    await assert.rejects(enableDevice(deps(reg, post)));
+    assert.equal(reg.current.unsubscribed, true);
+  });
+
+  await test("enable replaces a subscription made with another server key", async () => {
+    const old = makeSub(OTHER_KEY);
+    const reg = makeReg(old);
+    const post = makePost({});
+    assert.equal(await enableDevice(deps(reg, post)), "ok");
+    assert.equal(old.unsubscribed, true);
+    assert.equal(reg.subscribed, 1);
+    assert.ok(sameKey(reg.current, KEY));
+  });
+
+  await test("heal does nothing for a device without a subscription", async () => {
+    const reg = makeReg(null);
+    const post = makePost({});
+    assert.equal(await healDevice({ reg, key: KEY, post }), "none");
+    assert.equal(post.calls.length, 0);
+  });
+
+  await test("heal resubscribes when the server key changed (VAPID rotated)", async () => {
+    const old = makeSub(OTHER_KEY);
+    const reg = makeReg(old);
+    const post = makePost({});
+    assert.equal(await healDevice({ reg, key: KEY, post }), "resubscribed");
+    assert.equal(old.unsubscribed, true);
+    assert.ok(sameKey(reg.current, KEY));
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/subscribe"]);
+  });
+
+  await test("heal leaves a healthy subscription alone", async () => {
+    const existing = makeSub(KEY);
+    const reg = makeReg(existing);
+    const post = makePost({ "/push/status": { json: async () => ({ subscribed: true }) } });
+    assert.equal(await healDevice({ reg, key: KEY, post }), "ok");
+    assert.equal(existing.unsubscribed, false);
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/status"]);
+  });
+
+  await test("heal re-registers a subscription the server no longer has", async () => {
+    const existing = makeSub(KEY);
+    const reg = makeReg(existing);
+    const post = makePost({ "/push/status": { json: async () => ({ subscribed: false }) } });
+    assert.equal(await healDevice({ reg, key: KEY, post }), "restored");
+    assert.equal(existing.unsubscribed, false);
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/status", "/push/subscribe"]);
+  });
+
+  await test("heal gives up quietly when the status call fails", async () => {
+    const reg = makeReg(makeSub(KEY));
+    const post = makePost({ "/push/status": { status: 303, ok: false } });
+    assert.equal(await healDevice({ reg, key: KEY, post }), "error");
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/status"]);
+  });
+
+  await test("the heal flag is kept per user so another login on the device is checked", () => {
+    assert.equal(healedKey("7"), "push-healed:7");
+    assert.notEqual(healedKey("7"), healedKey("8"));
+    assert.equal(healedKey(undefined), "push-healed:");
   });
 
   if (failures) process.exit(1);

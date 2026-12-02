@@ -333,3 +333,15 @@ def test_no_get_route_writes(tmp_path: Path) -> None:
     for path in ("/push/key", "/perfil", "/wishes", "/sw.js"):
         client.get(path)
     assert _rows(settings, 1) == before
+
+
+def test_the_script_tag_names_the_user_so_the_heal_flag_is_per_login(tmp_path: Path) -> None:
+    client, _, _ = _client(tmp_path)
+    html = client.get("/wishes").text
+    assert 'src="/static/push.js' in html and 'data-user="1"' in html
+
+
+def test_the_banner_has_a_place_for_messages(tmp_path: Path) -> None:
+    html = _client(tmp_path)[0].get("/wishes").text
+    # /wishes has no profile controls, so any message slot belongs to the banner
+    assert html.index("data-push-message") > html.index("data-push-banner")
