@@ -26,9 +26,22 @@ def _invalid() -> Response:
     return JSONResponse({"error": "Inscrição inválida"}, status_code=400)
 
 
+async def _read_capped(request: Request) -> bytes | None:
+    """The body, or None as soon as it is known to exceed the cap (nothing more is read)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > _MAX_BODY:
+        return None
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > _MAX_BODY:
+            return None
+    return bytes(body)
+
+
 async def _json_object(request: Request) -> dict[str, Any] | None:
-    body = await request.body()
-    if len(body) > _MAX_BODY:
+    body = await _read_capped(request)
+    if body is None:
         return None
     try:
         data = json.loads(body)

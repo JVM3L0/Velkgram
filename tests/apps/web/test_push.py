@@ -1,5 +1,6 @@
 import dataclasses
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -345,3 +346,40 @@ def test_the_banner_has_a_place_for_messages(tmp_path: Path) -> None:
     html = _client(tmp_path)[0].get("/wishes").text
     # /wishes has no profile controls, so any message slot belongs to the banner
     assert html.index("data-push-message") > html.index("data-push-banner")
+
+
+def test_a_chunked_body_over_the_cap_is_refused_while_reading(tmp_path: Path) -> None:
+    client, settings, _ = _client(tmp_path)
+
+    def chunks() -> Iterator[bytes]:
+        for _ in range(64):  # 64 KiB in 1 KiB pieces, no Content-Length
+            yield b" " * 1024
+
+    response = client.post(
+        "/push/subscribe", content=chunks(), headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 400 and _rows(settings, 1) == []
+
+
+def test_a_declared_length_over_the_cap_is_refused_without_reading(tmp_path: Path) -> None:
+    from velkgram.alerting.web import push_router
+
+    seen: list[int] = []
+    original = push_router.Request.stream
+
+    async def counting(self):  # type: ignore[no-untyped-def]
+        async for chunk in original(self):
+            seen.append(len(chunk))
+            yield chunk
+
+    client, _, _ = _client(tmp_path)
+    push_router.Request.stream = counting  # type: ignore[method-assign]
+    try:
+        response = client.post(
+            "/push/subscribe",
+            content=b"x" * 20000,
+            headers={"content-type": "application/json"},
+        )
+    finally:
+        push_router.Request.stream = original  # type: ignore[method-assign]
+    assert response.status_code == 400 and seen == []
