@@ -1,8 +1,12 @@
 """Web Push subscriptions and the guard for the endpoints the server will call."""
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit
+
+from velkgram.alerting.domain.format import format_brl
+from velkgram.alerting.domain.models import AlertMessage
 
 MAX_SUBSCRIPTIONS_PER_USER = 10
 _MAX_ENDPOINT_LENGTH = 2048
@@ -40,3 +44,22 @@ def is_allowed_endpoint(url: object) -> bool:
         return False
     host = parts.hostname or ""
     return host in _EXACT_HOSTS or host.endswith(_HOST_SUFFIXES)
+
+
+_BODY_MAX = 120
+_ALERTS_URL = "/alerts"
+
+
+def push_payload(message: AlertMessage) -> str:
+    """Compact JSON for the service worker: title, one body line and where a tap goes."""
+    text_line = next((ln.strip() for ln in message.text.splitlines() if ln.strip()), "")
+    title_line = next((ln.strip() for ln in message.title.splitlines() if ln.strip()), "")
+    head = title_line or text_line
+    if message.price_cents is not None:
+        price = format_brl(message.price_cents)
+        head = head if price in head else f"{head} · {price}" if head else price
+    body = head or "Nova oferta"
+    if len(body) > _BODY_MAX:
+        body = body[: _BODY_MAX - 1] + "…"
+    data = {"title": message.wish_name, "body": body, "url": _ALERTS_URL}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
