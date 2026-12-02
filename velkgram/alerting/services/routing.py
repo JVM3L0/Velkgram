@@ -13,6 +13,11 @@ class UserRoutedNotifier:
     def __init__(self, inner: Notifier, chats: ChatDirectory) -> None:
         self._inner = inner
         self._chats = chats
+        # `send_with_retry` reads this from the notifier it is given; without the pass-through
+        # the wrapped bot's own budget is hidden and the short retry default applies.
+        budget = getattr(inner, "attempt_timeout", None)
+        if budget is not None:
+            self.attempt_timeout = budget
 
     async def notify(self, message: AlertMessage) -> None:
         chat_id = self._chats.chat_id(message.user_id)
