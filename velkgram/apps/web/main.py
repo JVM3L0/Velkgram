@@ -219,12 +219,13 @@ def create_app(
     _seed_admin(settings)
 
     app = FastAPI(title="Velkgram", docs_url=None, redoc_url=None, openapi_url=None)
-    # same_site="strict" is the CSRF protection for POST forms: the browser never
-    # sends the session cookie on cross-site requests.
+    # same_site="lax" keeps the session when a link (e.g. a Telegram alert) opens the app,
+    # yet the browser still withholds the cookie on cross-site POSTs, which is the CSRF
+    # protection for forms. Keep every state-changing route off GET.
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.web_secret_key,
-        same_site="strict",
+        same_site="lax",
         https_only=settings.web_https_only,
     )
     templates = _build_templates(settings.app_timezone)

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.apps.web_support import make_client, make_user_client
+from tests.apps.web_support import PASSWORD, make_client, make_user_client
 
 
 @pytest.mark.parametrize("path", ["/channels", "/status"])
@@ -39,3 +39,11 @@ def test_the_menu_shows_everything_to_the_admin(tmp_path: Path) -> None:
     page = make_client(tmp_path).get("/wishes").text
     for href in ("/wishes", "/alerts", "/channels", "/status", "/usuarios", "/perfil"):
         assert f'href="{href}"' in page
+
+
+def test_the_session_cookie_is_lax_so_links_from_alerts_keep_the_login(tmp_path: Path) -> None:
+    client = make_client(tmp_path, login=False)
+    response = client.post("/login", data={"username": "admin", "password": PASSWORD})
+    cookies = [v.lower() for k, v in response.headers.multi_items() if k == "set-cookie"]
+    session = [c for c in cookies if c.startswith("session=")]
+    assert session and all("samesite=lax" in c for c in session)

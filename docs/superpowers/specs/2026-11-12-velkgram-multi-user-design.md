@@ -59,7 +59,7 @@ users(
 - Login throttle: per username (5 failures in 15 min lock it for 5 min) plus a global cap, so the
   throttle cannot be used to enumerate usernames. Same message for an unknown user and a wrong password.
 - Passwords use the existing scrypt helper. The CLI and the admin page generate or set them.
-- `same_site="strict"` and `WEB_HTTPS_ONLY` stay as they are.
+- `same_site="lax"` (so links from Telegram alerts keep the session; POSTs stay protected) and `WEB_HTTPS_ONLY` stay as they are.
 
 ## Authorization
 
