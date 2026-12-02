@@ -19,6 +19,7 @@ from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.alerting.adapters.notify_telegram import TelegramBotNotifier
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
 from velkgram.alerting.adapters.sqlite.queries import SqliteAlertQueries
+from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.alerting.ports.notifier import NotifierError
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.apps import notifier_wiring
@@ -95,6 +96,15 @@ async def _login() -> None:
 
 def _login_cmd(_args: argparse.Namespace) -> int:
     asyncio.run(_login())
+    return 0
+
+
+def _vapid_keys(_args: argparse.Namespace) -> int:
+    private, public = generate_vapid_keys()
+    print(f"VAPID_PRIVATE_KEY={private}")
+    print(f"VAPID_PUBLIC_KEY={public}")
+    print("# Also set VAPID_SUBJECT to a contact for the push services,")
+    print("# e.g. VAPID_SUBJECT=mailto:you@example.com")
     return 0
 
 
@@ -389,6 +399,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "migrate": _migrate,
     "login": _login_cmd,
     "hash-password": _hash_password,
+    "vapid-keys": _vapid_keys,
     "collector": _collector,
     "products": _products,
     "user": _user_cmd,
@@ -406,6 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("migrate", help="apply pending database migrations")
     sub.add_parser("login", help="interactive Telegram login; prints a StringSession")
     sub.add_parser("hash-password", help="hash a web password for WEB_PASSWORD_HASH")
+    sub.add_parser("vapid-keys", help="generate a VAPID key pair for web push")
     sub.add_parser("collector", help="run the Telegram collector")
     products = sub.add_parser(
         "products", help="list products compared across stores, with page paths"

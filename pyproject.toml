@@ -16,6 +16,7 @@ dependencies = [
   "itsdangerous",
   "httpx",
   "pillow>=13.0.0",
+  "pywebpush>=2.5.0",
 ]
 
 [project.scripts]

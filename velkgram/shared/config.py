@@ -19,6 +19,9 @@ class Settings:
     web_password_hash: str | None = None
     web_secret_key: str | None = None
     web_https_only: bool = False
+    vapid_private_key: str | None = None
+    vapid_public_key: str | None = None
+    vapid_subject: str | None = None  # `mailto:` or `https:` contact for push services
     log_level: str = "INFO"
     retention_days: int = 90
     images_dir: Path | None = None  # unset: `images` next to the database
@@ -29,6 +32,11 @@ class Settings:
     def images_path(self) -> Path:
         """Where the post picture copies live: IMAGES_DIR, else next to the database."""
         return self.images_dir or self.db_path.parent / "images"
+
+    @property
+    def push_enabled(self) -> bool:
+        """Web Push needs the whole VAPID trio; a partial set leaves it off."""
+        return bool(self.vapid_private_key and self.vapid_public_key and self.vapid_subject)
 
     def __repr__(self) -> str:
         def mask(value: str | None) -> str:
@@ -41,6 +49,8 @@ class Settings:
             f"alert_chat_id={self.alert_chat_id!r}, "
             f"web_password_hash={mask(self.web_password_hash)}, "
             f"web_secret_key={mask(self.web_secret_key)}, web_https_only={self.web_https_only}, "
+            f"vapid_private_key={mask(self.vapid_private_key)}, "
+            f"vapid_public_key={self.vapid_public_key!r}, vapid_subject={self.vapid_subject!r}, "
             f"log_level={self.log_level!r}, "
             f"retention_days={self.retention_days}, images_dir={self.images_dir!r}, "
             f"images_max_mb={self.images_max_mb}, app_timezone={self.app_timezone.key!r})"
@@ -117,6 +127,9 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         web_password_hash=env.get("WEB_PASSWORD_HASH") or None,
         web_secret_key=env.get("WEB_SECRET_KEY") or None,
         web_https_only=_value(env, "WEB_HTTPS_ONLY", "").lower() in ("1", "true", "yes"),
+        vapid_private_key=_value(env, "VAPID_PRIVATE_KEY", "") or None,
+        vapid_public_key=_value(env, "VAPID_PUBLIC_KEY", "") or None,
+        vapid_subject=_value(env, "VAPID_SUBJECT", "") or None,
         log_level=_value(env, "LOG_LEVEL", "INFO"),
         retention_days=_retention_days(env),
         images_dir=Path(images_dir) if (images_dir := _value(env, "IMAGES_DIR", "")) else None,

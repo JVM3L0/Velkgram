@@ -51,6 +51,7 @@ Edit `.env`. Empty values count as unset and fall back to the default.
 | `IMAGES_DIR`, `IMAGES_MAX_MB` | where the small WebP copies of post pictures are kept (default `images` next to the database) and the most space they may take (default `1024`, minimum `16`); Telegram's picture links expire within days, so the copy is what keeps a card's photo. The oldest go first, and nothing older than `RETENTION_DAYS` is kept |
 | `APP_TIMEZONE` | IANA timezone for the daily purge and the web UI (default `America/Sao_Paulo`) |
 | `WEB_PASSWORD_HASH`, `WEB_SECRET_KEY` | for the web UI. `WEB_PASSWORD_HASH` (from `uv run velkgram hash-password`) becomes the password of the `admin` account the first time the app starts; `WEB_SECRET_KEY` is any long random string |
+| `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | optional, for web push notifications. Generate the pair with `uv run velkgram vapid-keys`; `VAPID_SUBJECT` is a `mailto:` or `https:` contact. All three must be set, otherwise push stays off |
 
 The app reads settings from environment variables only. Export them before running:
 
@@ -177,6 +178,7 @@ Railway volumes attach to a single service and the processes share one SQLite fi
 | `NOTIFIER`, `ALERT_BOT_TOKEN`, `ALERT_CHAT_ID` | `telegram` plus the bot token and chat |
 | `WEB_PASSWORD_HASH`, `WEB_SECRET_KEY` | from `velkgram hash-password` and a long random string |
 | `WEB_HTTPS_ONLY` | `1` |
+| `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | optional: web push (from `velkgram vapid-keys`) |
 
 - Railway injects `PORT`; `serve` binds the web UI to it and trusts the proxy headers.
 - Run only one replica. Two collectors on the same `TG_SESSION` break the session, and the volume is single-instance anyway. Stop the local container before the first deploy for the same reason.

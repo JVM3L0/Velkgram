@@ -138,3 +138,35 @@ def test_a_bad_image_budget_is_refused(raw: str) -> None:
 
 def test_settings_built_by_hand_keep_the_images_next_to_their_database(tmp_path: Path) -> None:
     assert Settings(db_path=tmp_path / "x.db").images_path == tmp_path / "images"
+
+
+_VAPID = {
+    "VAPID_PRIVATE_KEY": "private-key-secret",
+    "VAPID_PUBLIC_KEY": "public-key",
+    "VAPID_SUBJECT": "mailto:owner@example.com",
+}
+
+
+def test_vapid_settings_are_read_and_enable_push() -> None:
+    s = load_settings(_VAPID)
+    assert s.vapid_private_key == "private-key-secret"
+    assert s.vapid_public_key == "public-key"
+    assert s.vapid_subject == "mailto:owner@example.com"
+    assert s.push_enabled
+
+
+@pytest.mark.parametrize("missing", sorted(_VAPID))
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_push_is_disabled_when_any_vapid_value_is_missing_or_blank(
+    missing: str, blank: str
+) -> None:
+    s = load_settings({**_VAPID, missing: blank})
+    assert not s.push_enabled
+
+
+def test_push_is_disabled_by_default() -> None:
+    assert not load_settings({}).push_enabled
+
+
+def test_settings_repr_hides_the_vapid_private_key() -> None:
+    assert "private-key-secret" not in repr(load_settings(_VAPID))
