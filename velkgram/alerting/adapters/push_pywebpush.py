@@ -7,12 +7,17 @@ from velkgram.alerting.domain.push import PushSubscription
 from velkgram.alerting.ports.push_sender import PushFailed, PushGone
 
 _GONE_STATUSES = (404, 410)
-_TTL_S = 24 * 3600  # a stale alert must not pop up the next morning
-_HTTP_TIMEOUT_S = 8.0
+_TTL_S = 2 * 3600  # a deal alert that is hours old is noise; the push service drops it after this
+DEFAULT_HTTP_TIMEOUT_S = 8.0
 
 
 class PyWebPushSender:
-    def __init__(self, private_key: str, subject: str) -> None:
+    def __init__(
+        self, private_key: str, subject: str, timeout_s: float = DEFAULT_HTTP_TIMEOUT_S
+    ) -> None:
+        # Keep this a little below the notifier's own timeout, so a thread is not left
+        # blocked after the notifier has moved on to the Telegram fallback.
+        self._timeout_s = timeout_s
         try:
             self._vapid = Vapid.from_string(private_key)
         except Exception:
@@ -34,7 +39,7 @@ class PyWebPushSender:
                 vapid_private_key=self._vapid,
                 vapid_claims={"sub": self._subject},
                 ttl=_TTL_S,
-                timeout=_HTTP_TIMEOUT_S,
+                timeout=self._timeout_s,
             )
         except WebPushException as exc:
             status = getattr(exc.response, "status_code", None)

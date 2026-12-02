@@ -101,3 +101,21 @@ async def test_a_disabled_user_with_a_device_is_not_pushed(tmp_path: Path) -> No
     repo.update(replace(ana, enabled=False))
     await notifier.notify(AlertMessage("SSD", "oferta", 30000, "Promos", None, None, user_id=2))
     assert sender.sent == []
+
+
+def test_the_http_timeout_stays_below_the_notifier_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from velkgram.apps.collector import main as collector_main
+
+    seen: dict[str, object] = {}
+
+    class Spy(collector_main.PyWebPushSender):
+        def __init__(self, private_key: str, subject: str, timeout_s: float = 8.0) -> None:
+            seen["timeout_s"] = timeout_s
+            super().__init__(private_key, subject, timeout_s)
+
+    monkeypatch.setattr(collector_main, "PyWebPushSender", Spy)
+    build_notifier(_settings(tmp_path, push=True), _conn(tmp_path), FakeClock(NOW))
+    timeout = seen["timeout_s"]
+    assert isinstance(timeout, float) and timeout < collector_main.PUSH_TIMEOUT_S

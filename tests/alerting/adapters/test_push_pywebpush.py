@@ -23,7 +23,7 @@ def _sender() -> PyWebPushSender:
     return PyWebPushSender(private, SUBJECT)
 
 
-def test_send_passes_the_subscription_payload_and_a_one_day_ttl(
+def test_send_passes_the_subscription_payload_and_a_two_hour_ttl(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[dict[str, Any]] = []
@@ -36,8 +36,8 @@ def test_send_passes_the_subscription_payload_and_a_one_day_ttl(
     }
     assert call["data"] == '{"title": "x"}'
     assert call["vapid_claims"] == {"sub": SUBJECT}
-    assert call["ttl"] == 86400
-    assert call["timeout"] is not None
+    assert call["ttl"] == 7200  # a deal alert that is hours old is noise
+    assert call["timeout"] == 8.0
 
 
 @pytest.mark.parametrize("status", [404, 410])
@@ -93,3 +93,11 @@ def test_network_errors_and_missing_responses_raise_push_failed(
 def test_a_bad_private_key_is_rejected_at_construction() -> None:
     with pytest.raises(ValueError):
         PyWebPushSender("not-a-key", SUBJECT)
+
+
+def test_the_http_timeout_follows_the_one_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(push_pywebpush, "webpush", lambda **kw: calls.append(kw))
+    private, _ = generate_vapid_keys()
+    PyWebPushSender(private, SUBJECT, timeout_s=4.0).send(SUB, "{}")
+    assert calls[0]["timeout"] == 4.0

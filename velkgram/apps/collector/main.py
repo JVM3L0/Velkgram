@@ -51,6 +51,7 @@ RETRY_INTERVAL_S = 60.0
 HOUSEKEEPING_INTERVAL_S = 30.0
 GET_ME_TIMEOUT_S = 5.0
 PUSH_TIMEOUT_S = 5.0  # a dead device must leave time for the Telegram fallback
+PUSH_HTTP_MARGIN_S = 1.0  # the HTTP call gives up this much before the notifier does
 
 Sleep = Callable[[float], Awaitable[None]]
 
@@ -128,7 +129,9 @@ def build_notifier(
     notifier, bot, holder = _build_primary_notifier(settings, conn, clock, bot_client)
     if settings.push_enabled:
         sender = push_sender or PyWebPushSender(
-            settings.vapid_private_key or "", settings.vapid_subject or ""
+            settings.vapid_private_key or "",
+            settings.vapid_subject or "",
+            timeout_s=PUSH_TIMEOUT_S - PUSH_HTTP_MARGIN_S,
         )
         push = WebPushNotifier(
             sender,
