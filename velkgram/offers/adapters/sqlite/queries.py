@@ -183,6 +183,47 @@ def _cursor_of(card: OfferCard) -> FeedCursor:
     return FeedCursor(card.posted_at, card.channel_id, card.message_id)
 
 
+def store_product_sql(windowed: bool) -> str:
+    """Offers whose link was resolved to the same product id in the same store.
+
+    CROSS JOIN pins the order me -> p -> o, and INDEXED BY keeps the planner from walking the
+    recent-window index of `offers` for every link (a scan per card, ~10 ms with a few thousand
+    offers): `offers` is reached through `idx_offers_main_link` instead.
+    """
+    window = "AND o.posted_at >= ? " if windowed else ""
+    return (
+        "SELECT o.channel_id, o.message_id, o.posted_at, o.title, o.price_cents, o.store, "
+        "o.main_link FROM product_links me "
+        "CROSS JOIN product_links p ON p.store = me.store AND p.product_id = me.product_id "
+        "AND p.kind = 'product' "
+        "CROSS JOIN offers o INDEXED BY idx_offers_main_link ON o.main_link = p.url "
+        "WHERE me.url = ? AND me.kind = 'product' AND me.product_id IS NOT NULL "
+        "AND o.kind = 'product' AND o.deleted = 0 AND o.price_cents IS NOT NULL "
+        f"AND o.store IS NOT NULL AND o.origin_message_id IS NULL {window}"
+        "GROUP BY o.channel_id, o.message_id"
+    )
+
+
+def model_code_sql(codes: int, windowed: bool) -> str:
+    """Offers that share one of `codes` model codes.
+
+    CROSS JOIN pins the order c -> o: the codes are rare, while the planner's own choice scans
+    every product offer of the recent window first.
+    """
+    marks = ", ".join("?" * codes)
+    window = "AND o.posted_at >= ? " if windowed else ""
+    return (
+        "SELECT o.channel_id, o.message_id, o.posted_at, o.title, o.price_cents, o.store, "
+        "o.main_link FROM offer_codes c "
+        "CROSS JOIN offers o ON o.channel_id = c.channel_id AND o.message_id = c.message_id "
+        f"WHERE c.code IN ({marks}) AND o.kind = 'product' AND o.deleted = 0 "
+        "AND o.price_cents IS NOT NULL AND o.store IS NOT NULL "
+        f"AND o.origin_message_id IS NULL {window}"
+        "GROUP BY o.channel_id, o.message_id "
+        "ORDER BY o.posted_at, o.channel_id, o.message_id"
+    )
+
+
 class SqliteOfferQueries:
     # Served by idx_offers_store_kind_feed; no LIMIT, because the price filter runs in Python.
     ACTIVE_COUPONS_SQL = (
@@ -391,22 +432,10 @@ class SqliteOfferQueries:
         """Offers whose link the enricher resolved to the same product id in the same store."""
         if base.main_link is None:
             return []
-        window = "AND o.posted_at >= ? " if since is not None else ""
         params: list[object] = [base.main_link]
         if since is not None:
             params.append(to_iso(since))
-        rows = self._conn.execute(
-            "SELECT o.channel_id, o.message_id, o.posted_at, o.title, o.price_cents, o.store, "
-            "o.main_link FROM product_links me "
-            "JOIN product_links p ON p.store = me.store AND p.product_id = me.product_id "
-            "AND p.kind = 'product' "
-            "JOIN offers o ON o.main_link = p.url "
-            "WHERE me.url = ? AND me.kind = 'product' AND me.product_id IS NOT NULL "
-            "AND o.kind = 'product' AND o.deleted = 0 AND o.price_cents IS NOT NULL "
-            f"AND o.store IS NOT NULL AND o.origin_message_id IS NULL {window}"
-            "GROUP BY o.channel_id, o.message_id",
-            tuple(params),
-        ).fetchall()
+        rows = self._conn.execute(store_product_sql(since is not None), tuple(params)).fetchall()
         return [self._row_price(r) for r in rows]
 
     @staticmethod
@@ -428,22 +457,11 @@ class SqliteOfferQueries:
         rare = [c for c in codes if 0 < frequency.get(c, 0) <= RARE_MAX_OFFERS]
         if not rare:
             return []
-        marks = ", ".join("?" * len(rare))
         params: list[object] = list(rare)
-        window = ""
         if since is not None:
-            window = "AND o.posted_at >= ? "
             params.append(to_iso(since))
         rows = self._conn.execute(
-            "SELECT o.channel_id, o.message_id, o.posted_at, o.title, o.price_cents, o.store, "
-            "o.main_link FROM offer_codes c "
-            "JOIN offers o ON o.channel_id = c.channel_id AND o.message_id = c.message_id "
-            f"WHERE c.code IN ({marks}) AND o.kind = 'product' AND o.deleted = 0 "
-            "AND o.price_cents IS NOT NULL AND o.store IS NOT NULL "
-            f"AND o.origin_message_id IS NULL {window}"
-            "GROUP BY o.channel_id, o.message_id "
-            "ORDER BY o.posted_at, o.channel_id, o.message_id",
-            tuple(params),
+            model_code_sql(len(rare), since is not None), tuple(params)
         ).fetchall()
         found: list[StorePrice] = []
         for r in rows:
