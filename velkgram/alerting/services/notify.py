@@ -9,19 +9,26 @@ from velkgram.alerting.ports.notifier import NotConfigured, Notifier, NotifierEr
 
 log = logging.getLogger(__name__)
 
+DEFAULT_ATTEMPT_TIMEOUT_S = 1.5
+
+
+def attempt_budget(notifier: object, default: float = DEFAULT_ATTEMPT_TIMEOUT_S) -> float:
+    """The notifier's own `attempt_timeout` when it declares a number, else `default`."""
+    own = getattr(notifier, "attempt_timeout", None)
+    return own if isinstance(own, int | float) and not isinstance(own, bool) else default
+
 
 async def send_with_retry(
     notifier: Notifier,
     message: AlertMessage,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     delays: tuple[float, ...] = (1.0, 3.0),
-    attempt_timeout: float = 1.5,
+    attempt_timeout: float = DEFAULT_ATTEMPT_TIMEOUT_S,
 ) -> tuple[bool, int, str | None]:
     """Return (ok, attempts, last_error); never raises."""
     last_error: str | None = None
     total = len(delays) + 1
-    own = getattr(notifier, "attempt_timeout", None)
-    timeout = own if isinstance(own, int | float) and not isinstance(own, bool) else attempt_timeout
+    timeout = attempt_budget(notifier, attempt_timeout)
     for attempt in range(1, total + 1):
         try:
             async with asyncio.timeout(timeout):

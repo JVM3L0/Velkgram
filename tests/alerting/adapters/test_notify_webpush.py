@@ -128,3 +128,8 @@ async def test_system_messages_are_ignored() -> None:
     notifier, sender, _ = _make("a")
     await notifier.notify_system("Velkgram parou")
     assert sender.sent == []
+
+
+def test_the_notifier_exposes_its_budget_for_the_retry_service() -> None:
+    notifier, _, _ = _make("a")
+    assert notifier.attempt_timeout == 0.1

@@ -15,8 +15,13 @@ from velkgram.alerting import Notifier
 from velkgram.alerting.adapters.accounts_api import AccountsChatDirectory
 from velkgram.alerting.adapters.notify_log import LogNotifier
 from velkgram.alerting.adapters.notify_telegram import BotClient, TelegramBotNotifier
+from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
+from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
+from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
 from velkgram.alerting.ports.notifier_state import NotifierStateStore, NotifierStatus
+from velkgram.alerting.ports.push_sender import PushSender
+from velkgram.alerting.services.fanout import FanOutNotifier
 from velkgram.alerting.services.routing import UserRoutedNotifier
 from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.collector.collector import Collector
@@ -45,6 +50,7 @@ GAP_CHECK_INTERVAL_S = 600.0
 RETRY_INTERVAL_S = 60.0
 HOUSEKEEPING_INTERVAL_S = 30.0
 GET_ME_TIMEOUT_S = 5.0
+PUSH_TIMEOUT_S = 5.0  # a dead device must leave time for the Telegram fallback
 
 Sleep = Callable[[float], Awaitable[None]]
 
@@ -117,6 +123,24 @@ def build_notifier(
     conn: sqlite3.Connection,
     clock: Clock,
     bot_client: BotClient | None = None,
+    push_sender: PushSender | None = None,
+) -> tuple[Notifier, TelegramBotNotifier | None, ChatHolder | None]:
+    notifier, bot, holder = _build_primary_notifier(settings, conn, clock, bot_client)
+    if settings.push_enabled:
+        sender = push_sender or PyWebPushSender(
+            settings.vapid_private_key or "", settings.vapid_subject or ""
+        )
+        push = WebPushNotifier(sender, SqlitePushSubscriptionStore(conn), timeout_s=PUSH_TIMEOUT_S)
+        # Push first; users without a device (or whose pushes fail) keep getting Telegram.
+        notifier = FanOutNotifier(notifier, push)
+    return notifier, bot, holder
+
+
+def _build_primary_notifier(
+    settings: Settings,
+    conn: sqlite3.Connection,
+    clock: Clock,
+    bot_client: BotClient | None,
 ) -> tuple[Notifier, TelegramBotNotifier | None, ChatHolder | None]:
     state = SqliteNotifierStateStore(conn)
     if settings.notifier != "telegram":

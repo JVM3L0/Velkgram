@@ -29,6 +29,7 @@ class WebPushNotifier:
         self._sender = sender
         self._store = store
         self._timeout_s = timeout_s
+        self.attempt_timeout = timeout_s  # read by `send_with_retry`
 
     async def notify(self, message: AlertMessage) -> None:
         devices: list[PushSubscription] = []
