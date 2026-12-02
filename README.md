@@ -156,7 +156,7 @@ Alerts can also arrive as notifications on a phone or computer, through Web Push
 uv run velkgram vapid-keys    # prints VAPID_PRIVATE_KEY and VAPID_PUBLIC_KEY
 ```
 
-Set `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a contact such as `mailto:you@example.com`) in the environment, locally and on Railway. Keep the private key secret and do not rotate it casually: a new key invalidates every subscribed device, and each one has to enable notifications again.
+Set `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a contact such as `mailto:you@example.com`) in the environment, locally and on Railway. Keep the private key secret and do not rotate it casually: a new key invalidates every subscribed device. Each device re-subscribes by itself the next time its user opens the app (no new permission prompt); until then that user's alerts go to Telegram.
 
 **Using it (Android Chrome, desktop browsers):**
 

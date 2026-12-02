@@ -15,7 +15,10 @@ Deliver alerts as Web Push notifications on the user's Android phone and desktop
 - **Endpoints are capability URLs.** They never reach logs, exception text or rendered pages.
 - **SSRF guard.** The server POSTs to whatever endpoint a user registers, so only `https` endpoints on known push services are accepted (`fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`), on subscribe and again on send.
 - **Expired subscriptions** (HTTP 404 or 410) are deleted on the spot.
-- **Minimal payload:** title (wish name), one body line, and the click URL.
+- **Minimal payload:** title (wish name), one body line, and the click URL. Messages expire after 2 hours (TTL): a deal alert that is hours old is noise.
+- **Disabled users get nothing.** The push notifier asks the same question as the Telegram router (user exists and is enabled) before it looks at subscriptions; the rows stay for when the user is enabled again.
+- **Key rotation.** A 401/403 from a push service is a failure, not proof the device is gone (it can also mean a server misconfiguration), so the row is kept and the HTTP status is logged. The device heals itself: on the next visit `push.js` compares the server key with the subscription's and resubscribes when they differ. Until then those users get Telegram.
+- **Shared devices.** The heal flag is kept per login in the tab; the last user to subscribe a device owns it. Logging out does not unsubscribe the device.
 - **Keys:** `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`; push is on only when all three are set. `velkgram vapid-keys` generates a pair.
 - **accounts is untouched.** No migration, model or command change there.
 
