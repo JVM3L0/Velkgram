@@ -25,6 +25,8 @@
   </form>
 </article>
 
+{% if push_enabled %}{% include "push_controls.html" %}{% endif %}
+
 <article class="border profile-section">
   <h2>Trocar a senha</h2>
   <form class="stack" method="post" action="/perfil/senha">

@@ -11,7 +11,7 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader
@@ -26,8 +26,13 @@ import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
 from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.accounts.web.router import build_profile_router, build_users_router
+from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
+from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
+from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
 from velkgram.alerting.adapters.sqlite.queries import SqliteAlertQueries
+from velkgram.alerting.ports.push_sender import PushSender
+from velkgram.alerting.web.push_router import build_push_router
 from velkgram.alerting.web.router import build_router as build_alerts_router
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
@@ -91,6 +96,10 @@ def _build_templates(tz: ZoneInfo) -> Jinja2Templates:
     env.globals["js_version"] = hashlib.sha256(
         (_STATIC_DIR / "velkgram.js").read_bytes()
     ).hexdigest()[:12]
+    env.globals["push_js_version"] = hashlib.sha256(
+        (_STATIC_DIR / "push.js").read_bytes()
+    ).hexdigest()[:12]
+    env.globals["push_enabled"] = False  # create_app turns it on when the VAPID keys are set
     env.filters["brl"] = format_brl
     # Stored times are UTC; the interface shows the app timezone (America/Sao_Paulo, -3 h).
     env.filters["local"] = lambda value: value.astimezone(tz)
@@ -212,6 +221,7 @@ def create_app(
     settings: Settings | None = None,
     clock: Clock | None = None,
     tester: Tester | None = None,
+    push_sender: PushSender | None = None,
 ) -> FastAPI:
     settings = settings or load_settings(os.environ)
     if not settings.web_secret_key:
@@ -296,6 +306,15 @@ def create_app(
         )
         return response
 
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker() -> Response:
+        # From the site root (not /static) so its scope covers every page.
+        return FileResponse(
+            _STATIC_DIR / "sw.js",
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+        )
+
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
     def make_commands(conn: sqlite3.Connection) -> UserCommands:
@@ -307,6 +326,25 @@ def create_app(
     async def send_test_many(chat_ids: Sequence[int]) -> dict[int, str | None]:
         return await app.state.tester.send_many(chat_ids)
 
+    if settings.push_enabled:
+        templates.env.globals["push_enabled"] = True
+        sender = push_sender or PyWebPushSender(
+            settings.vapid_private_key or "", settings.vapid_subject or ""
+        )
+        app.include_router(
+            build_push_router(
+                get_conn=get_conn,
+                current_user=require_user,
+                public_key=settings.vapid_public_key or "",
+                make_store=SqlitePushSubscriptionStore,
+                make_notifier=lambda conn: WebPushNotifier(
+                    sender, SqlitePushSubscriptionStore(conn)
+                ),
+                clock=clock,
+            ),
+            prefix="/push",
+            dependencies=[Depends(require_user)],
+        )
     app.include_router(
         build_profile_router(
             get_conn=get_conn,

@@ -1327,3 +1327,19 @@ nav.tabs.feed-tabs { margin-block: 0 1rem; border-block-end: 1px solid var(--out
   pointer-events: none;
 }
 .chart-tip strong { font-variant-numeric: tabular-nums; }
+
+/* Web Push: first-visit banner. Hidden until push.js decides the device should be asked. */
+.push-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-block-end: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background-color: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.push-banner[hidden] { display: none; }
+.push-banner > p { flex: 1 1 14rem; margin: 0; }
+.push-banner-actions { display: flex; gap: 0.5rem; margin-inline-start: auto; }
