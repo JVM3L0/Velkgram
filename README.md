@@ -144,6 +144,34 @@ Several people can use one Velkgram. Channels, the collector and the offers are 
 - A disabled user loses access on the next request and their wishes stop alerting. Someone else's wish answers 404.
 - Alerts of a deleted wish disappear from the alerts page, since the page lists alerts by the user's current wishes.
 
+## Push notifications
+
+Alerts can also arrive as notifications on a phone or computer, through Web Push. It is optional and off until you set the three `VAPID_*` variables.
+
+**Who gets what:** a user with at least one device subscribed receives alerts by push only. A user with none (never enabled, or every device expired or failed) receives them on Telegram, exactly as before. Turning the notifications off on a device returns that user to Telegram. There is no per-user setting to maintain.
+
+**Setup (once):**
+
+```bash
+uv run velkgram vapid-keys    # prints VAPID_PRIVATE_KEY and VAPID_PUBLIC_KEY
+```
+
+Set `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a contact such as `mailto:you@example.com`) in the environment, locally and on Railway. Keep the private key secret and do not rotate it casually: a new key invalidates every subscribed device, and each one has to enable notifications again.
+
+**Using it (Android Chrome, desktop browsers):**
+
+1. Open the app over HTTPS (Railway; for local tests `localhost` also works) and log in.
+2. A banner offers **Ativar**. Tapping it asks the browser for permission and subscribes this device. **Agora não** hides the banner on this device for good.
+3. The profile page has the same switch (**Ativar / Desativar neste aparelho**) and a test button.
+4. Tapping a notification opens `/alerts` already logged in.
+
+Notes:
+
+- The permission dialog only opens from a tap, so the app asks with the banner instead of on page load.
+- Subscriptions are per browser. Each one is stored with its keys in SQLite (`push_subscriptions`); the server only sends to endpoints of the known push services (FCM, Mozilla, Apple, Windows).
+- **iOS is not supported yet.** Safari only allows Web Push for apps added to the Home Screen, which needs a web manifest the app does not have.
+- Android's "Live Updates" and the iPhone's Dynamic Island are native-app features and are not available to Web Push.
+
 ## Docker
 
 `docker compose up -d` runs everything: a one-shot `migrate`, the `collector` (with a healthcheck and `restart: unless-stopped`) and the `web` UI.
