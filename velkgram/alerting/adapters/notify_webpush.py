@@ -6,6 +6,7 @@ from typing import Literal
 
 from velkgram.alerting.domain.models import AlertMessage
 from velkgram.alerting.domain.push import PushSubscription, is_allowed_endpoint, push_payload
+from velkgram.alerting.ports.active_users import ActiveUsers
 from velkgram.alerting.ports.notifier import NotConfigured, NotifierError
 from velkgram.alerting.ports.push_sender import PushGone, PushSender
 from velkgram.alerting.ports.push_subscriptions import PushSubscriptionStore
@@ -24,14 +25,23 @@ class WebPushNotifier:
     """
 
     def __init__(
-        self, sender: PushSender, store: PushSubscriptionStore, timeout_s: float = SEND_TIMEOUT_S
+        self,
+        sender: PushSender,
+        store: PushSubscriptionStore,
+        users: ActiveUsers,
+        timeout_s: float = SEND_TIMEOUT_S,
     ) -> None:
         self._sender = sender
         self._store = store
+        self._users = users
         self._timeout_s = timeout_s
         self.attempt_timeout = timeout_s  # read by `send_with_retry`
 
     async def notify(self, message: AlertMessage) -> None:
+        # Same rule as the Telegram router: a disabled or removed user gets nothing, even from
+        # an alert that was stored before the account was disabled. The rows stay for later.
+        if not self._users.is_active(message.user_id):
+            raise NotConfigured("user_inactive")
         devices: list[PushSubscription] = []
         for sub in self._store.for_user(message.user_id):
             if is_allowed_endpoint(sub.endpoint):

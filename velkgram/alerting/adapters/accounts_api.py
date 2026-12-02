@@ -24,6 +24,17 @@ class AccountsChatDirectory:
         return self._fallback() if user_id == ADMIN_ID else None
 
 
+class AccountsActiveUsers:
+    """Same rule as the chat directory: an unknown or disabled user gets no alerts."""
+
+    def __init__(self, repo: UserRepository) -> None:
+        self._repo = repo
+
+    def is_active(self, user_id: int) -> bool:
+        user = self._repo.get(user_id)
+        return user is not None and user.enabled
+
+
 def active_user_ids(repo: UserRepository) -> Callable[[], frozenset[int]]:
     def ids() -> frozenset[int]:
         return frozenset(u.id for u in repo.list_all() if u.enabled and u.id is not None)

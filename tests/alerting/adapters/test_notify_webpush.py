@@ -32,14 +32,26 @@ def _endpoint(name: str) -> str:
     return f"{FCM}{name}-endpoint-SECRET"
 
 
+class FakeActiveUsers:
+    def __init__(self, *ids: int) -> None:
+        self.ids = set(ids)
+
+    def is_active(self, user_id: int) -> bool:
+        return user_id in self.ids
+
+
 def _make(
-    *names: str, outcomes: dict[str, Exception | None] | None = None, delay_s: float = 0.0
+    *names: str,
+    outcomes: dict[str, Exception | None] | None = None,
+    delay_s: float = 0.0,
+    active: FakeActiveUsers | None = None,
 ) -> tuple[WebPushNotifier, FakePushSender, InMemoryPushSubscriptionStore]:
     store = InMemoryPushSubscriptionStore()
     for name in names:
         store.add(_sub(1, name))
     sender = FakePushSender(outcomes, delay_s)
-    return WebPushNotifier(sender, store, timeout_s=0.1), sender, store
+    users = active if active is not None else FakeActiveUsers(1, 2)
+    return WebPushNotifier(sender, store, users, timeout_s=0.1), sender, store
 
 
 async def test_sends_the_payload_to_every_device_of_the_user() -> None:
@@ -133,3 +145,11 @@ async def test_system_messages_are_ignored() -> None:
 def test_the_notifier_exposes_its_budget_for_the_retry_service() -> None:
     notifier, _, _ = _make("a")
     assert notifier.attempt_timeout == 0.1
+
+
+async def test_a_disabled_or_unknown_user_gets_no_push_even_with_devices() -> None:
+    notifier, sender, store = _make("a", active=FakeActiveUsers())  # nobody is active
+    with pytest.raises(NotConfigured):
+        await notifier.notify(MSG)
+    assert sender.sent == []
+    assert len(store.for_user(1)) == 1  # the rows stay: the user may be enabled again

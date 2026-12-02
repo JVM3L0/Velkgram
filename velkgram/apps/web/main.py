@@ -26,6 +26,7 @@ import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
 from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.accounts.web.router import build_profile_router, build_users_router
+from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
 from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
@@ -338,7 +339,9 @@ def create_app(
                 public_key=settings.vapid_public_key or "",
                 make_store=SqlitePushSubscriptionStore,
                 make_notifier=lambda conn: WebPushNotifier(
-                    sender, SqlitePushSubscriptionStore(conn)
+                    sender,
+                    SqlitePushSubscriptionStore(conn),
+                    AccountsActiveUsers(SqliteUserRepository(conn)),
                 ),
                 clock=clock,
             ),

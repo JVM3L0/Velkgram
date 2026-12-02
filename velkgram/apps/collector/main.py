@@ -12,7 +12,7 @@ from telethon import TelegramClient
 
 from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.alerting import Notifier
-from velkgram.alerting.adapters.accounts_api import AccountsChatDirectory
+from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers, AccountsChatDirectory
 from velkgram.alerting.adapters.notify_log import LogNotifier
 from velkgram.alerting.adapters.notify_telegram import BotClient, TelegramBotNotifier
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
@@ -130,7 +130,12 @@ def build_notifier(
         sender = push_sender or PyWebPushSender(
             settings.vapid_private_key or "", settings.vapid_subject or ""
         )
-        push = WebPushNotifier(sender, SqlitePushSubscriptionStore(conn), timeout_s=PUSH_TIMEOUT_S)
+        push = WebPushNotifier(
+            sender,
+            SqlitePushSubscriptionStore(conn),
+            AccountsActiveUsers(SqliteUserRepository(conn)),
+            timeout_s=PUSH_TIMEOUT_S,
+        )
         # Push first; users without a device (or whose pushes fail) keep getting Telegram.
         notifier = FanOutNotifier(notifier, push)
     return notifier, bot, holder

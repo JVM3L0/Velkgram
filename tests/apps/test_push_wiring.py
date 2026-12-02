@@ -7,6 +7,8 @@ import pytest
 
 from tests.fakes.clock import FakeClock
 from tests.fakes.push_sender import FakePushSender
+from velkgram.accounts import Role, User
+from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.alerting import AlertMessage
 from velkgram.alerting.adapters.notify_log import LogNotifier
 from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
@@ -73,9 +75,29 @@ async def test_a_subscribed_user_gets_push_and_others_fall_back_to_the_primary_n
         _settings(tmp_path, push=True), conn, FakeClock(NOW), push_sender=sender
     )
     # user 2 is subscribed, user 1 is not
+    repo = SqliteUserRepository(conn)
+    repo.add(User(None, "ana", "x", Role.USER, None, True, NOW))
     SqlitePushSubscriptionStore(conn).add(PushSubscription(None, 2, ENDPOINT, "k", "a", NOW))
     with caplog.at_level(logging.INFO):
         await notifier.notify(MSG)  # user 1: no device -> the primary (log) notifier
         await notifier.notify(AlertMessage("SSD", "oferta", 30000, "Promos", None, None, user_id=2))
     assert [e for e, _ in sender.sent] == [ENDPOINT]
     assert [r.getMessage() for r in caplog.records].count("alert_notified") == 1
+
+
+async def test_a_disabled_user_with_a_device_is_not_pushed(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    conn = _conn(tmp_path)
+    sender = FakePushSender()
+    notifier, _, _ = build_notifier(
+        _settings(tmp_path, push=True), conn, FakeClock(NOW), push_sender=sender
+    )
+    repo = SqliteUserRepository(conn)
+    repo.add(User(None, "ana", "x", Role.USER, None, True, NOW))
+    SqlitePushSubscriptionStore(conn).add(PushSubscription(None, 2, ENDPOINT, "k", "a", NOW))
+    ana = repo.get(2)
+    assert ana is not None
+    repo.update(replace(ana, enabled=False))
+    await notifier.notify(AlertMessage("SSD", "oferta", 30000, "Promos", None, None, user_id=2))
+    assert sender.sent == []

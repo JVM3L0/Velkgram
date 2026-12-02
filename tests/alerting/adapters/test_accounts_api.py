@@ -2,7 +2,11 @@ from datetime import UTC, datetime
 
 from tests.fakes.repositories import InMemoryUserRepository
 from velkgram.accounts import Role, User
-from velkgram.alerting.adapters.accounts_api import AccountsChatDirectory, active_user_ids
+from velkgram.alerting.adapters.accounts_api import (
+    AccountsActiveUsers,
+    AccountsChatDirectory,
+    active_user_ids,
+)
 
 NOW = datetime(2026, 11, 12, tzinfo=UTC)
 
@@ -45,3 +49,10 @@ def test_the_admins_own_chat_wins_over_the_fallback() -> None:
 
 def test_active_user_ids_lists_only_enabled_users() -> None:
     assert active_user_ids(_repo())() == frozenset({1, 2, 3})
+
+
+def test_active_users_say_yes_only_for_existing_enabled_users() -> None:
+    users = AccountsActiveUsers(_repo())
+    assert users.is_active(2) and users.is_active(3)
+    assert not users.is_active(4)  # disabled
+    assert not users.is_active(77)  # unknown
