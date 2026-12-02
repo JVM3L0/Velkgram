@@ -383,3 +383,16 @@ def test_a_declared_length_over_the_cap_is_refused_without_reading(tmp_path: Pat
     finally:
         push_router.Request.stream = original  # type: ignore[method-assign]
     assert response.status_code == 400 and seen == []
+
+
+def test_the_profile_buttons_wrap_and_hidden_really_hides_them(tmp_path: Path) -> None:
+    # Beer CSS sets `display` on buttons, which beats the browser's [hidden] rule: without
+    # these two rules the test button shows on a device that has no notifications.
+    client, _, _ = _client(tmp_path)
+    assert 'class="row push-actions"' in client.get("/perfil").text
+    css = client.get("/static/velkgram.css").text
+    assert ".push-actions" in css and "flex-wrap: wrap" in css.split(".push-actions")[1][:200]
+    assert (
+        ".push-actions [hidden]" in css
+        and "display: none !important" in css.split(".push-actions [hidden]")[1][:80]
+    )
