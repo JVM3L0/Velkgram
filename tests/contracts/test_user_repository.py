@@ -3,9 +3,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.repositories import InMemoryUserRepository
 from velkgram.accounts import Role, User, UserRepository
+from velkgram.accounts.adapters.postgres.repository import PostgresUserRepository
 from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.shared.db import connect
@@ -18,10 +20,14 @@ def _user(name: str = "ana", role: Role = Role.USER) -> User:
     return User(None, name, "scrypt$x", role, None, True, NOW)
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[UserRepository]:
     if request.param == "memory":
         yield InMemoryUserRepository()
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield PostgresUserRepository(engine)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, MIGRATION_PACKAGES)

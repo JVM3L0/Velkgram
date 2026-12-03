@@ -1,0 +1,25 @@
+"""The migrated schema must match the union of every module's `MetaData`."""
+
+import warnings
+
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Engine
+
+from velkgram.accounts.adapters.postgres.tables import metadata as accounts
+from velkgram.shared.adapters.postgres.tables import metadata as shared
+
+METADATAS = [shared, accounts]
+
+
+def _include_object(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    return name != "alembic_version"
+
+
+def test_migrations_match_the_module_metadata(pg_engine: Engine) -> None:
+    with pg_engine.connect() as conn, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ctx = MigrationContext.configure(conn, opts={"include_object": _include_object})
+        assert compare_metadata(ctx, METADATAS) == []  # pyright: ignore[reportArgumentType]
