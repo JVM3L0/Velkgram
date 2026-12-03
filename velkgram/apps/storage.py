@@ -6,7 +6,9 @@ repositories through the functions below. Remove the SQLite branches here when S
 
 import sqlite3
 
+from psycopg.errors import UndefinedTable
 from sqlalchemy import Engine
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from velkgram.accounts import UserRepository
 from velkgram.accounts.adapters.postgres.repository import PostgresUserRepository
@@ -92,11 +94,13 @@ def migrate(db: Database) -> list[str]:
     return apply_migrations(db, MIGRATION_PACKAGES)
 
 
-def is_unmigrated_error(exc: Exception) -> bool:
-    """A query failed because the schema is not there yet (before the first `migrate`)."""
-    from sqlalchemy.exc import ProgrammingError
-
-    return isinstance(exc, sqlite3.OperationalError | ProgrammingError)
+def is_storage_unavailable(exc: Exception) -> bool:
+    """The database cannot answer yet: the schema is missing (before the first `migrate`) or the
+    server is unreachable (Postgres restarting). Other SQL errors are bugs and are not swallowed.
+    """
+    if isinstance(exc, sqlite3.OperationalError | OperationalError):
+        return True
+    return isinstance(exc, ProgrammingError) and isinstance(exc.orig, UndefinedTable)
 
 
 def user_repo(db: Database) -> UserRepository:

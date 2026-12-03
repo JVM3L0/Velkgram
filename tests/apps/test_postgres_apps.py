@@ -155,3 +155,38 @@ def test_healthcheck_is_unhealthy_when_postgres_is_unreachable(
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/none")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "unused.db"))
     assert healthcheck_main() == 1
+
+
+def _web_settings(url: str, tmp_path: Path) -> Settings:
+    return Settings(
+        db_path=tmp_path / "unused.db",
+        database_url=url,
+        web_password_hash=hash_password(PASSWORD),
+        web_secret_key="test-secret-key",
+    )
+
+
+def test_the_web_app_starts_on_an_unmigrated_postgres(pg_engine: Engine, tmp_path: Path) -> None:
+    empty = pg_engine.url.set(database="postgres").render_as_string(hide_password=False)
+    create_app(_web_settings(empty, tmp_path), tester=FakeTestSender())  # seed skipped, no crash
+
+
+def test_the_web_app_starts_while_postgres_is_unreachable(tmp_path: Path) -> None:
+    url = "postgresql+psycopg://u:p@127.0.0.1:1/none?connect_timeout=1"
+    create_app(_web_settings(url, tmp_path), tester=FakeTestSender())
+
+
+def test_a_real_sql_error_is_not_mistaken_for_an_unmigrated_database() -> None:
+    from sqlalchemy.exc import ProgrammingError
+
+    from velkgram.apps.storage import is_storage_unavailable
+
+    assert not is_storage_unavailable(ProgrammingError("select", {}, Exception("syntax")))
+    assert not is_storage_unavailable(ValueError("nope"))
+
+
+def test_shutdown_disposes_the_postgres_pool(web: TestClient) -> None:
+    engine = web.app.state.engine  # type: ignore[attr-defined]
+    with web:  # runs the lifespan: startup, then shutdown on exit
+        assert web.get("/login").status_code == 200
+    assert engine.pool.checkedin() == 0

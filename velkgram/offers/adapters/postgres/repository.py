@@ -41,8 +41,10 @@ from velkgram.offers.domain.models import (
 )
 from velkgram.offers.domain.product_match import model_codes
 from velkgram.offers.domain.product_url import real_product_url
+from velkgram.shared.adapters.postgres.types import CleanText, strip_nul
 
 _MIN_INT = -(2**63)
+_MATCH_CHUNK = 5000  # 7 parameters per row
 _pl = product_links
 
 
@@ -186,7 +188,7 @@ class PostgresOfferRepository:
             "posted_at": o.posted_at,
             "title": o.title,
             "price_cents": o.price_cents,
-            "store": func.coalesce(literal(o.store), link_store)
+            "store": func.coalesce(literal(o.store, CleanText), link_store)
             if link_store is not None
             else o.store,
             "main_link": o.main_link,
@@ -200,7 +202,7 @@ class PostgresOfferRepository:
             "updated_at": o.updated_at,
             "comparable": o.comparable,
             "kind": OfferKind(o.kind).value,
-            "coupons": list(o.coupons) if o.coupons else None,
+            "coupons": [strip_nul(c) for c in o.coupons] if o.coupons else None,
             "coupon_discount": o.coupon_discount,
             "coupon_min_cents": o.coupon_min_cents,
             "coupon_scope": o.coupon_scope,
@@ -267,14 +269,18 @@ class PostgresOfferRepository:
     def add_matches(self, ms: Sequence[OfferMatch]) -> int:
         if not ms:
             return 0
-        stmt = (
-            pg_insert(offer_matches)
-            .values([_match_values(m) for m in ms])
-            .on_conflict_do_nothing()
-            .returning(offer_matches.c.wish_id)
-        )
+        added = 0
         with self._engine.begin() as conn:
-            return len(conn.execute(stmt).all())
+            # Postgres allows 65,535 bind parameters per statement: stay well under it.
+            for start in range(0, len(ms), _MATCH_CHUNK):
+                stmt = (
+                    pg_insert(offer_matches)
+                    .values([_match_values(m) for m in ms[start : start + _MATCH_CHUNK]])
+                    .on_conflict_do_nothing()
+                    .returning(offer_matches.c.wish_id)
+                )
+                added += len(conn.execute(stmt).all())
+        return added
 
     def delete_offer_matches(self, channel_id: int, message_id: int) -> int:
         stmt = delete(offer_matches).where(

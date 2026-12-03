@@ -15,6 +15,7 @@ from velkgram.ingestion.adapters.postgres.tables import (
     messages,
 )
 from velkgram.ingestion.domain.models import ConnectionState, Heartbeat
+from velkgram.shared.adapters.postgres.types import CleanText
 from velkgram.shared.events import MessageData
 from velkgram.shared.ports import Clock
 
@@ -97,8 +98,8 @@ class PostgresMessageRepository:
             literal(m.message_id),
             func.coalesce(func.max(message_versions.c.version), 0) + 1,
             literal(edited_at),
-            literal(m.text),
-            literal(json.dumps(m.links)),
+            literal(m.text, CleanText),
+            literal(json.dumps(m.links), CleanText),
             literal(sold_out_hint),
         ).where(
             message_versions.c.channel_id == m.channel_id,

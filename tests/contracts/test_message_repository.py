@@ -267,3 +267,15 @@ def test_postgres_concurrent_add_version_never_repeats_a_version(pg_engine: Engi
     with ThreadPoolExecutor(8) as pool:
         versions = list(pool.map(lambda _: repo.add_version(_msg(1), T0, False), range(8)))
     assert sorted(versions) == list(range(1, 9))
+
+
+def test_postgres_nul_bytes_in_a_post_are_dropped_not_fatal(pg_engine: Engine) -> None:
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+    m = _msg(1, text="SSD\x00 1TB", links=("https://x.com/a\x00b",))
+    assert repo.add(m) is True
+    stored = repo.get(100, 1)
+    assert stored is not None and stored.text == "SSD 1TB"
+    repo.add_version(_msg(1, text="edit\x00ed"), T0, False)
+    with pg_engine.connect() as conn:
+        got = conn.execute(text("SELECT text FROM message_versions")).scalar_one()
+    assert got == "edited"

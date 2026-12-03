@@ -11,9 +11,10 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Table,
-    Text,
     func,
 )
+
+from velkgram.shared.adapters.postgres.types import CleanText
 
 metadata = MetaData()
 
@@ -21,9 +22,9 @@ users = Table(
     "users",
     metadata,
     Column("id", Integer, Identity(always=False), primary_key=True),
-    Column("username", Text, nullable=False),
-    Column("password_hash", Text, nullable=False),
-    Column("role", Text, nullable=False),
+    Column("username", CleanText, nullable=False),
+    Column("password_hash", CleanText, nullable=False),
+    Column("role", CleanText, nullable=False),
     Column("telegram_chat_id", BigInteger),
     Column("enabled", Boolean, nullable=False, server_default="true"),
     Column("created_at", DateTime(timezone=True), nullable=False),

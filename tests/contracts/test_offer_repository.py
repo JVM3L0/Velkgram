@@ -322,3 +322,34 @@ def test_postgres_a_link_too_long_to_index_is_stored_as_none(pg_engine: Engine) 
     repo.upsert(_offer(2, main_link="https://x.com/ok"))
     stored = repo.get(10, 2)
     assert stored is not None and stored.main_link == "https://x.com/ok"
+
+
+def test_postgres_nul_bytes_in_an_offer_are_dropped_not_fatal(pg_engine: Engine) -> None:
+    repo = PostgresOfferRepository(pg_engine)
+    repo.upsert(
+        _offer(
+            1,
+            title="SSD\x00 1TB",
+            text="texto\x00 longo",
+            kind=OfferKind.coupon,
+            coupons=("AB\x00C",),
+            store="am\x00azon",
+        )
+    )
+    stored = repo.get(10, 1)
+    assert stored is not None
+    assert (stored.title, stored.text, stored.coupons, stored.store) == (
+        "SSD 1TB",
+        "texto longo",
+        ("ABC",),
+        "amazon",
+    )
+
+
+def test_postgres_add_matches_handles_more_rows_than_one_statement_allows(
+    pg_engine: Engine,
+) -> None:
+    repo = PostgresOfferRepository(pg_engine)
+    many = [OfferMatch(w, 10, 1, 100, T0, MatchSource.live, T0) for w in range(1, 12001)]
+    assert repo.add_matches(many) == 12000  # 84,000 parameters in one statement would fail
+    assert repo.add_matches(many) == 0

@@ -3,8 +3,8 @@
 import hashlib
 import logging
 import os
-import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader
-from sqlalchemy.exc import ProgrammingError
 from starlette.middleware.sessions import SessionMiddleware
 
 import velkgram.accounts.web as accounts_web
@@ -38,6 +37,7 @@ from velkgram.apps.storage import (
     channel_repo,
     close_database,
     ingestion_queries,
+    is_storage_unavailable,
     link_repo,
     notifier_state,
     offer_queries,
@@ -198,7 +198,9 @@ def _enrich_status(conn: Database) -> dict[str, object] | None:
 def _notifier_status(conn: Database) -> dict[str, object] | None:
     try:
         row = notifier_state(conn).get()
-    except (sqlite3.OperationalError, ProgrammingError):
+    except Exception as exc:
+        if not is_storage_unavailable(exc):
+            raise
         return None
     if row is None:
         return None
@@ -217,7 +219,9 @@ def _seed_admin(settings: Settings) -> None:
             )
         finally:
             close_database(conn)
-    except (sqlite3.OperationalError, ProgrammingError):
+    except Exception as exc:
+        if not is_storage_unavailable(exc):
+            raise
         log.warning("admin_seed_skipped")
 
 
@@ -232,7 +236,15 @@ def create_app(
         raise ValueError("WEB_SECRET_KEY is required to run the web app")
     _seed_admin(settings)
 
-    app = FastAPI(title="Velkgram", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        yield
+        if app.state.engine is not None:  # close the Postgres pool cleanly on shutdown
+            app.state.engine.dispose()
+
+    app = FastAPI(
+        title="Velkgram", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
     # same_site="lax" keeps the session when a link (e.g. a Telegram alert) opens the app,
     # yet the browser still withholds the cookie on cross-site POSTs, which is the CSRF
     # protection for forms. Keep every state-changing route off GET.

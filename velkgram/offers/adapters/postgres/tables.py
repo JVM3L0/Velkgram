@@ -13,10 +13,11 @@ from sqlalchemy import (
     MetaData,
     PrimaryKeyConstraint,
     Table,
-    Text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+
+from velkgram.shared.adapters.postgres.types import CleanText
 
 metadata = MetaData()
 
@@ -27,27 +28,27 @@ offers = Table(
     Column("channel_id", BigInteger, nullable=False),
     Column("message_id", BigInteger, nullable=False),
     Column("posted_at", DateTime(timezone=True), nullable=False),
-    Column("title", Text, nullable=False),
+    Column("title", CleanText, nullable=False),
     Column("price_cents", BigInteger),
-    Column("store", Text),
-    Column("main_link", Text),
+    Column("store", CleanText),
+    Column("main_link", CleanText),
     Column("has_photo", Boolean, nullable=False),
-    Column("text", Text),
-    Column("norm_text", Text),
+    Column("text", CleanText),
+    Column("norm_text", CleanText),
     Column("origin_channel_id", BigInteger),
     Column("origin_message_id", BigInteger),
     Column("sold_out", Boolean, nullable=False),
     Column("deleted", Boolean, nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("comparable", Boolean, nullable=False, server_default="true"),
-    Column("kind", Text, nullable=False, server_default="product"),
+    Column("kind", CleanText, nullable=False, server_default="product"),
     Column("coupons", JSONB(none_as_null=True)),  # JSON array of codes
-    Column("coupon_discount", Text),
+    Column("coupon_discount", CleanText),
     Column("coupon_min_cents", BigInteger),
-    Column("coupon_scope", Text),
-    Column("redeem_link", Text),
-    Column("cart_link", Text),
-    Column("coupon_tiers", Text),  # JSON [[discount, min_cents, cap_cents, [codes]], ...]
+    Column("coupon_scope", CleanText),
+    Column("redeem_link", CleanText),
+    Column("cart_link", CleanText),
+    Column("coupon_tiers", CleanText),  # JSON [[discount, min_cents, cap_cents, [codes]], ...]
     # Full-text value of title + text (see revision 0008); NULL once the text is purged.
     Column(
         "search",
@@ -108,7 +109,7 @@ offer_matches = Table(
     Column("message_id", BigInteger, nullable=False),
     Column("price_cents", BigInteger),
     Column("posted_at", DateTime(timezone=True), nullable=False),
-    Column("source", Text, nullable=False),
+    Column("source", CleanText, nullable=False),
     Column("matched_at", DateTime(timezone=True), nullable=False),
     PrimaryKeyConstraint("wish_id", "channel_id", "message_id"),
     CheckConstraint("source IN ('live', 'retro')", name="offer_matches_source_check"),
@@ -132,11 +133,11 @@ retro_runs = Table(
     "retro_runs",
     metadata,
     Column("wish_id", Integer, primary_key=True),
-    Column("fingerprint", Text, nullable=False),
-    Column("status", Text, nullable=False),
+    Column("fingerprint", CleanText, nullable=False),
+    Column("status", CleanText, nullable=False),
     Column("started_at", DateTime(timezone=True), nullable=False),
     Column("finished_at", DateTime(timezone=True)),
-    Column("error", Text),
+    Column("error", CleanText),
     CheckConstraint("status IN ('running', 'done', 'failed')", name="retro_runs_status_check"),
 )
 
@@ -144,21 +145,21 @@ product_links = Table(
     "product_links",
     metadata,
     Column("id", Integer, Identity(always=False), primary_key=True),
-    Column("url", Text, nullable=False, unique=True),
-    Column("final_url", Text),
-    Column("store", Text),
-    Column("product_id", Text),
-    Column("title", Text),
-    Column("image_url", Text),
-    Column("kind", Text, nullable=False, server_default="unknown"),
-    Column("status", Text, nullable=False, server_default="pending"),
+    Column("url", CleanText, nullable=False, unique=True),
+    Column("final_url", CleanText),
+    Column("store", CleanText),
+    Column("product_id", CleanText),
+    Column("title", CleanText),
+    Column("image_url", CleanText),
+    Column("kind", CleanText, nullable=False, server_default="unknown"),
+    Column("status", CleanText, nullable=False, server_default="pending"),
     Column("attempts", Integer, nullable=False, server_default="0"),
     Column("next_try_at", DateTime(timezone=True)),
     Column("fetched_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("offer_posted_at", DateTime(timezone=True), nullable=False),
-    Column("host", Text, nullable=False),
-    Column("final_host", Text),
+    Column("host", CleanText, nullable=False),
+    Column("final_host", CleanText),
     Column("blocks", Integer, nullable=False, server_default="0"),
     Column("page_price_cents", BigInteger),
     CheckConstraint(
@@ -189,7 +190,7 @@ post_images = Table(
     metadata,
     Column("channel_id", BigInteger, nullable=False),
     Column("message_id", BigInteger, nullable=False),
-    Column("url", Text, nullable=False),
+    Column("url", CleanText, nullable=False),
     Column("fetched_at", DateTime(timezone=True), nullable=False),
     PrimaryKeyConstraint("channel_id", "message_id"),
 )
@@ -200,7 +201,7 @@ offer_codes = Table(
     metadata,
     Column("channel_id", BigInteger, nullable=False),
     Column("message_id", BigInteger, nullable=False),
-    Column("code", Text, nullable=False),
+    Column("code", CleanText, nullable=False),
     PrimaryKeyConstraint("channel_id", "message_id", "code"),
 )
 Index("idx_offer_codes_code", offer_codes.c.code)

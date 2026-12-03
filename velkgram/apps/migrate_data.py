@@ -245,7 +245,7 @@ def _convert(kind: str, value: Any, notes: Notes) -> Any:
         if not isinstance(parsed, list):
             notes.coupons_invalid_json += 1
             return None
-        return [str(c) for c in parsed]
+        return [_clean(str(c), notes) for c in parsed]
     if kind == "link":
         if len(str(value).encode()) > MAX_INDEXED_LINK_BYTES:
             notes.links_too_long_nulled += 1
@@ -299,8 +299,10 @@ def _is_pristine(conn: Connection) -> bool:
             continue
         if conn.execute(text(f"SELECT 1 FROM {name} LIMIT 1")).first() is not None:
             return False
-    seeds = conn.execute(select(users.c.id, users.c.username, users.c.password_hash)).all()
-    if [tuple(r) for r in seeds] not in ([], [(1, "admin", "")]):
+    # `velkgram migrate` seeds the admin and fills its password hash and chat id from the
+    # environment, so any admin row counts as untouched; another user does not.
+    seeds = conn.execute(select(users.c.id, users.c.username)).all()
+    if [tuple(r) for r in seeds] not in ([], [(1, "admin")]):
         return False
     versions = conn.execute(select(state_versions.c.version)).scalars().all()
     return all(v == 0 for v in versions)

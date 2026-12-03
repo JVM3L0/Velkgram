@@ -1,5 +1,6 @@
 """`velkgram migrate-data`: the SQLite to Postgres copy, its conversions and its safety checks."""
 
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -282,3 +283,25 @@ def test_the_cli_needs_database_url(
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert cli_main(["migrate-data", "--from", str(sqlite_db)]) == 2
     assert "DATABASE_URL" in capsys.readouterr().err
+
+
+def test_a_target_whose_admin_was_seeded_by_migrate_still_counts_as_empty(
+    sqlite_db: Path, pg_engine: Engine
+) -> None:
+    with pg_engine.begin() as conn:  # what `velkgram migrate` does with WEB_PASSWORD_HASH set
+        conn.execute(
+            text(
+                "UPDATE users SET password_hash = 'scrypt$new', telegram_chat_id = 42 WHERE id = 1"
+            )
+        )
+    migrate_data(sqlite_db, pg_engine)  # no --force-truncate needed
+    assert _scalar(pg_engine, "SELECT password_hash FROM users WHERE id = 1") == "scrypt$admin"
+
+
+def test_nul_in_a_coupon_code_does_not_abort_the_copy(sqlite_db: Path, pg_engine: Engine) -> None:
+    conn = sqlite3.connect(sqlite_db)
+    conn.execute("UPDATE offers SET coupons = ? WHERE id = 1", (json.dumps(["AB\u0000C"]),))
+    conn.commit()
+    conn.close()
+    migrate_data(sqlite_db, pg_engine)
+    assert _scalar(pg_engine, "SELECT coupons FROM offers WHERE message_id = 1") == ["ABC"]

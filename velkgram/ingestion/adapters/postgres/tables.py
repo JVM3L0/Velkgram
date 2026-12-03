@@ -11,8 +11,9 @@ from sqlalchemy import (
     MetaData,
     PrimaryKeyConstraint,
     Table,
-    Text,
 )
+
+from velkgram.shared.adapters.postgres.types import CleanText
 
 metadata = MetaData()
 
@@ -23,13 +24,13 @@ messages = Table(
     Column("message_id", BigInteger, nullable=False),
     Column("date", DateTime(timezone=True), nullable=False),
     Column("received_at", DateTime(timezone=True), nullable=False),
-    Column("text", Text, nullable=False),
-    Column("links", Text, nullable=False),  # JSON array
+    Column("text", CleanText, nullable=False),
+    Column("links", CleanText, nullable=False),  # JSON array
     Column("fwd_from_channel_id", BigInteger),
     Column("fwd_from_message_id", BigInteger),
     Column("grouped_id", BigInteger),
     Column("has_photo", Boolean, nullable=False),
-    Column("source", Text, nullable=False),
+    Column("source", CleanText, nullable=False),
     Column("deleted_at", DateTime(timezone=True)),
     Column("processed_at", DateTime(timezone=True)),
     PrimaryKeyConstraint("channel_id", "message_id"),
@@ -45,8 +46,8 @@ message_versions = Table(
     Column("message_id", BigInteger, nullable=False),
     Column("version", Integer, nullable=False),
     Column("edited_at", DateTime(timezone=True), nullable=False),
-    Column("text", Text, nullable=False),
-    Column("links", Text, nullable=False),
+    Column("text", CleanText, nullable=False),
+    Column("links", CleanText, nullable=False),
     Column("sold_out_hint", Boolean, nullable=False),
     PrimaryKeyConstraint("channel_id", "message_id", "version"),
 )
@@ -64,8 +65,8 @@ collector_heartbeat = Table(
     metadata,
     Column("id", Integer, primary_key=True),
     Column("last_seen", DateTime(timezone=True), nullable=False),
-    Column("connection_state", Text, nullable=False),
-    Column("fatal_reason", Text),
+    Column("connection_state", CleanText, nullable=False),
+    Column("fatal_reason", CleanText),
     Column("messages_seen", BigInteger, nullable=False),
     Column("alerts_sent", BigInteger, nullable=False),
     CheckConstraint("id = 1", name="collector_heartbeat_id_check"),

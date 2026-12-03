@@ -11,8 +11,9 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Table,
-    Text,
 )
+
+from velkgram.shared.adapters.postgres.types import CleanText
 
 metadata = MetaData()
 
@@ -25,20 +26,20 @@ alerts = Table(
     Column("message_id", BigInteger, nullable=False),
     Column("price_cents", BigInteger),
     Column("price_unknown", Boolean, nullable=False),
-    Column("dedup_key", Text, nullable=False),  # space-separated keys
-    Column("status", Text, nullable=False),
+    Column("dedup_key", CleanText, nullable=False),  # space-separated keys
+    Column("status", CleanText, nullable=False),
     Column("attempts", Integer, nullable=False),
     Column("delayed_minutes", Integer),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("sent_at", DateTime(timezone=True)),
     Column("latency_telegram_ms", Integer, nullable=False),
     Column("latency_internal_ms", Integer, nullable=False),
-    Column("last_error", Text),
-    Column("kind", Text, nullable=False, server_default="offer"),
+    Column("last_error", CleanText),
+    Column("kind", CleanText, nullable=False, server_default="offer"),
     Column("over_max", Boolean, nullable=False, server_default="false"),
     Column("offer_channel_id", BigInteger),
     Column("offer_message_id", BigInteger),
-    Column("payload", Text),
+    Column("payload", CleanText),
     CheckConstraint(
         "status IN ('pending', 'sent', 'failed', 'expired')", name="alerts_status_check"
     ),
@@ -55,7 +56,7 @@ alert_suppressions = Table(
     Column("channel_id", BigInteger, nullable=False),
     Column("message_id", BigInteger, nullable=False),
     Column("wish_id", Integer, nullable=False),
-    Column("rule", Text, nullable=False),
+    Column("rule", CleanText, nullable=False),
     Column("matched_alert_id", Integer, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     CheckConstraint(
@@ -69,8 +70,8 @@ notifier_state = Table(
     "notifier_state",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("status", Text, nullable=False),
-    Column("detail", Text),
+    Column("status", CleanText, nullable=False),
+    Column("detail", CleanText),
     Column("chat_id", BigInteger),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     CheckConstraint("id = 1", name="notifier_state_id_check"),
@@ -86,9 +87,9 @@ push_subscriptions = Table(
     metadata,
     Column("id", Integer, Identity(always=False), primary_key=True),
     Column("user_id", Integer, nullable=False),
-    Column("endpoint", Text, nullable=False, unique=True),
-    Column("p256dh", Text, nullable=False),
-    Column("auth", Text, nullable=False),
+    Column("endpoint", CleanText, nullable=False, unique=True),
+    Column("p256dh", CleanText, nullable=False),
+    Column("auth", CleanText, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 Index("idx_push_subscriptions_user", push_subscriptions.c.user_id)
