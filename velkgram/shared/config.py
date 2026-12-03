@@ -27,6 +27,13 @@ class Settings:
     retention_days: int = 90
     images_dir: Path | None = None  # unset: `images` next to the database
     images_max_mb: int = 1024
+    backup_s3_endpoint: str | None = None  # S3-compatible (Cloudflare R2, Backblaze B2, AWS S3)
+    backup_s3_bucket: str | None = None
+    backup_s3_access_key_id: str | None = None
+    backup_s3_secret_access_key: str | None = None
+    backup_s3_region: str = "auto"
+    backup_prefix: str = "velkgram/"
+    backup_keep: int = 14
     app_timezone: ZoneInfo = field(default_factory=lambda: ZoneInfo("America/Sao_Paulo"))
 
     @property
@@ -38,6 +45,16 @@ class Settings:
     def push_enabled(self) -> bool:
         """Web Push needs the whole VAPID trio; a partial set leaves it off."""
         return bool(self.vapid_private_key and self.vapid_public_key and self.vapid_subject)
+
+    @property
+    def backup_configured(self) -> bool:
+        """`velkgram backup` needs the database and the whole bucket credential set."""
+        return bool(
+            self.database_url
+            and self.backup_s3_bucket
+            and self.backup_s3_access_key_id
+            and self.backup_s3_secret_access_key
+        )
 
     def __repr__(self) -> str:
         def mask(value: str | None) -> str:
@@ -55,7 +72,13 @@ class Settings:
             f"vapid_public_key={self.vapid_public_key!r}, vapid_subject={self.vapid_subject!r}, "
             f"log_level={self.log_level!r}, "
             f"retention_days={self.retention_days}, images_dir={self.images_dir!r}, "
-            f"images_max_mb={self.images_max_mb}, app_timezone={self.app_timezone.key!r})"
+            f"images_max_mb={self.images_max_mb}, "
+            f"backup_s3_endpoint={self.backup_s3_endpoint!r}, "
+            f"backup_s3_bucket={self.backup_s3_bucket!r}, "
+            f"backup_s3_access_key_id={mask(self.backup_s3_access_key_id)}, "
+            f"backup_s3_secret_access_key={mask(self.backup_s3_secret_access_key)}, "
+            f"backup_prefix={self.backup_prefix!r}, backup_keep={self.backup_keep}, "
+            f"app_timezone={self.app_timezone.key!r})"
         )
 
 
@@ -92,6 +115,17 @@ def _images_max_mb(env: Mapping[str, str]) -> int:
     if mb < 16:
         raise ValueError(f"IMAGES_MAX_MB must be at least 16: {mb}")
     return mb
+
+
+def _backup_keep(env: Mapping[str, str]) -> int:
+    raw = _value(env, "BACKUP_KEEP", "14")
+    try:
+        keep = int(raw)
+    except ValueError:
+        raise ValueError(f"BACKUP_KEEP must be an integer: {raw}") from None
+    if keep < 1:
+        raise ValueError(f"BACKUP_KEEP must be at least 1: {keep}")
+    return keep
 
 
 def _app_timezone(env: Mapping[str, str]) -> ZoneInfo:
@@ -147,5 +181,12 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         retention_days=_retention_days(env),
         images_dir=Path(images_dir) if (images_dir := _value(env, "IMAGES_DIR", "")) else None,
         images_max_mb=_images_max_mb(env),
+        backup_s3_endpoint=_value(env, "BACKUP_S3_ENDPOINT", "") or None,
+        backup_s3_bucket=_value(env, "BACKUP_S3_BUCKET", "") or None,
+        backup_s3_access_key_id=_value(env, "BACKUP_S3_ACCESS_KEY_ID", "") or None,
+        backup_s3_secret_access_key=_value(env, "BACKUP_S3_SECRET_ACCESS_KEY", "") or None,
+        backup_s3_region=_value(env, "BACKUP_S3_REGION", "auto"),
+        backup_prefix=_value(env, "BACKUP_PREFIX", "velkgram/"),
+        backup_keep=_backup_keep(env),
         app_timezone=_app_timezone(env),
     )

@@ -46,6 +46,7 @@ Edit `.env`. Empty values count as unset and fall back to the default.
 | `TG_SESSION` | output of `velkgram login` (see below) |
 | `DB_PATH` | `./data/velkgram.db` |
 | `DATABASE_URL` | optional, Postgres URL (`postgresql://user:pass@host:5432/db`). Unset keeps SQLite until the Postgres cutover. Tests read `DATABASE_URL_TEST` |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | optional, for `velkgram backup` (a `pg_dump` kept in an S3-compatible bucket); also `BACKUP_S3_REGION` (`auto`), `BACKUP_PREFIX` (`velkgram/`), `BACKUP_KEEP` (`14`). See [docs/runbook-backup.md](docs/runbook-backup.md) |
 | `NOTIFIER` | `log` (the only option in v1) |
 | `LOG_LEVEL` | `INFO` |
 | `RETENTION_DAYS` | days to keep message text (default `90`, minimum `30`) |

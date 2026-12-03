@@ -20,6 +20,7 @@ from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.alerting.ports.notifier import NotifierError
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.apps import notifier_wiring
+from velkgram.apps.backup import BackupError, PgDumpTool, S3BackupStore, run_backup
 from velkgram.apps.enrichment import run_post_images
 from velkgram.apps.migrate_data import MigrateDataError, migrate_data
 from velkgram.apps.notifier_wiring import ChatHolder, MemoryNotifierStateStore
@@ -80,6 +81,31 @@ def _migrate_data(args: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(_args: argparse.Namespace) -> int:
+    settings = load_settings(os.environ)
+    if not settings.backup_configured:
+        print(
+            "backup needs DATABASE_URL, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID and "
+            "BACKUP_S3_SECRET_ACCESS_KEY",
+            file=sys.stderr,
+        )
+        return 2
+    assert settings.database_url is not None
+    try:
+        key, deleted = run_backup(
+            PgDumpTool(settings.database_url),
+            S3BackupStore(settings),
+            prefix=settings.backup_prefix,
+            keep=settings.backup_keep,
+            now=datetime.now(UTC),
+        )
+    except BackupError as exc:
+        print(f"backup failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"backup uploaded: {key} (pruned {len(deleted)} older)")
+    return 0
+
+
 def _migrate(_args: argparse.Namespace) -> int:
     settings = load_settings(os.environ)
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,7 +121,9 @@ def _migrate(_args: argparse.Namespace) -> int:
         close_database(conn)
     for name in applied:
         print(name)
-    if not applied:
+    if settings.database_url:
+        print("schema is at the latest Alembic revision")
+    elif not applied:
         print("no pending migrations")
     return 0
 
@@ -412,6 +440,7 @@ def _date(value: str) -> date:
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "migrate": _migrate,
     "migrate-data": _migrate_data,
+    "backup": _backup,
     "login": _login_cmd,
     "hash-password": _hash_password,
     "vapid-keys": _vapid_keys,
@@ -430,6 +459,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="velkgram")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("migrate", help="apply pending database migrations")
+    sub.add_parser("backup", help="pg_dump the Postgres database into the S3-compatible bucket")
     copy = sub.add_parser(
         "migrate-data", help="copy a SQLite database into the (empty) Postgres one"
     )

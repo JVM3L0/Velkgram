@@ -1,6 +1,6 @@
 # Postgres migration
 
-Date: 2026-12-03. Plan: `docs/superpowers/plans/2026-12-03-velkgram-postgres-migration.md`. Status: approved, not implemented.
+Date: 2026-12-03. Plan: `docs/superpowers/plans/2026-12-03-velkgram-postgres-migration.md`. Status: implemented through the backup job; SQLite removal and the production cutover are pending.
 
 ## Goal
 Move storage from SQLite to Postgres (SQLAlchemy Core + Alembic) as the base for ten real users, a later async layer and a separate front. Behaviour does not change: same alerts, same pages, same search results.
@@ -48,9 +48,11 @@ Move storage from SQLite to Postgres (SQLAlchemy Core + Alembic) as the base for
 6. Take the first `pg_dump` by hand and run the restore test.
 7. Keep the SQLite file on the volume for one week, then delete it.
 
-## Open questions (decide before the backup task)
-- **Backup destination:** default suggestion is Cloudflare R2 or Backblaze B2 (S3-compatible, needs `boto3` or `s3transfer`). Alternatives: a second Railway volume (same failure domain, weaker).
-- **Backup scheduling:** a Railway cron service running `velkgram backup` (preferred, isolated from the app) versus a thread in the supervisor.
+## Decisions taken while implementing
+- **Backup destination: any S3-compatible bucket** (Cloudflare R2, Backblaze B2, AWS S3), through `boto3`, configured only by `BACKUP_S3_*` variables, so changing provider is a config change. The user asked for the tasks to proceed without questions, so the spec's own default was used; confirm or change it before the first real backup.
+- **Backup scheduling: a Railway cron service** running `velkgram backup` (isolated from the app, exits when done). Setup and restore steps are in `docs/runbook-backup.md`.
+
+## Open question
 - **Service split:** web and collector as two Railway services becomes possible once the data is in Postgres (the shared volume was the reason for one service). Out of scope here; revisit after the cutover.
 
 ## Not covered
