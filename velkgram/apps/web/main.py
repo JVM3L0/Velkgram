@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader
+from sqlalchemy.exc import ProgrammingError
 from starlette.middleware.sessions import SessionMiddleware
 
 import velkgram.accounts.web as accounts_web
@@ -24,17 +25,29 @@ import velkgram.ingestion.web as ingestion_web
 import velkgram.offers.web as offers_web
 import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
-from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.accounts.web.router import build_profile_router, build_users_router
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
 from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
-from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
-from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
-from velkgram.alerting.adapters.sqlite.queries import SqliteAlertQueries
 from velkgram.alerting.ports.push_sender import PushSender
 from velkgram.alerting.web.push_router import build_push_router
 from velkgram.alerting.web.router import build_router as build_alerts_router
+from velkgram.apps.storage import (
+    alert_queries,
+    bump_state_version,
+    channel_repo,
+    close_database,
+    ingestion_queries,
+    link_repo,
+    notifier_state,
+    offer_queries,
+    offer_repo,
+    open_database,
+    post_image_repo,
+    push_subscriptions,
+    user_repo,
+    wish_repo,
+)
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
 from velkgram.apps.web.nav import nav_items
@@ -47,24 +60,17 @@ from velkgram.apps.web.theme import (
     theme_classes,
 )
 from velkgram.apps.web.throttle import LoginThrottle
-from velkgram.channels.adapters.sqlite.repository import SqliteChannelRepository
 from velkgram.channels.web.router import build_router as build_channels_router
-from velkgram.ingestion.adapters.sqlite.queries import SqliteIngestionQueries
 from velkgram.ingestion.web.router import build_router as build_status_router
 from velkgram.offers import sparkline_svg
 from velkgram.offers.adapters.fs.image_store import FsImageStore
-from velkgram.offers.adapters.sqlite.links import SqliteLinkRepository
-from velkgram.offers.adapters.sqlite.post_images import SqlitePostImageRepository
-from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
-from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.web.format import linkify
 from velkgram.offers.web.router import WishInfo
 from velkgram.offers.web.router import build_router as build_offers_router
 from velkgram.shared.adapters.clock_system import SystemClock
 from velkgram.shared.config import Settings, load_settings
-from velkgram.shared.db import bump_version, connect, transaction
+from velkgram.shared.db import Database, make_engine
 from velkgram.shared.ports import Clock
-from velkgram.wishlist.adapters.sqlite.repository import SqliteWishRepository
 from velkgram.wishlist.web.router import build_router as build_wishlist_router
 from velkgram.wishlist.web.view import WishCardStats, format_brl, is_below_alert
 
@@ -109,24 +115,24 @@ def _build_templates(tz: ZoneInfo) -> Jinja2Templates:
     return Jinja2Templates(env=env)
 
 
-def _wish_names(conn: sqlite3.Connection) -> dict[int, str]:
-    return {w.id: w.name for w in SqliteWishRepository(conn).list_all() if w.id is not None}
+def _wish_names(conn: Database) -> dict[int, str]:
+    return {w.id: w.name for w in wish_repo(conn).list_all() if w.id is not None}
 
 
-def _user_wish_ids(conn: sqlite3.Connection, user_id: int) -> list[int]:
-    return [w.id for w in SqliteWishRepository(conn).list_for_user(user_id) if w.id is not None]
+def _user_wish_ids(conn: Database, user_id: int) -> list[int]:
+    return [w.id for w in wish_repo(conn).list_for_user(user_id) if w.id is not None]
 
 
-def _channel_names(conn: sqlite3.Connection) -> dict[int, str]:
+def _channel_names(conn: Database) -> dict[int, str]:
     return {
         c.telegram_id: c.name or c.ref
-        for c in SqliteChannelRepository(conn).list_all()
+        for c in channel_repo(conn).list_all()
         if c.telegram_id is not None
     }
 
 
-def _wish_info(conn: sqlite3.Connection, wish_id: int) -> WishInfo | None:
-    w = SqliteWishRepository(conn).get(wish_id)
+def _wish_info(conn: Database, wish_id: int) -> WishInfo | None:
+    w = wish_repo(conn).get(wish_id)
     if w is None or w.id is None:
         return None
     return WishInfo(
@@ -140,16 +146,13 @@ def _wish_info(conn: sqlite3.Connection, wish_id: int) -> WishInfo | None:
     )
 
 
-def _request_retro(conn: sqlite3.Connection, wish_id: int) -> None:
+def _request_retro(conn: Database, wish_id: int) -> None:
     """Drop the wish's retro run so the collector reruns it; two sequential transactions."""
-    SqliteOfferRepository(conn).delete_retro_run(wish_id)
-    with transaction(conn):
-        bump_version(conn, "wishlist")
+    offer_repo(conn).delete_retro_run(wish_id)
+    bump_state_version(conn, "wishlist")
 
 
-def _wish_card_stats(
-    conn: sqlite3.Connection, wish_ids: Sequence[int]
-) -> Mapping[int, WishCardStats]:
+def _wish_card_stats(conn: Database, wish_ids: Sequence[int]) -> Mapping[int, WishCardStats]:
     return {
         wid: WishCardStats(
             last_price_cents=s.last_cents,
@@ -157,45 +160,45 @@ def _wish_card_stats(
             sparkline_svg=sparkline_svg(s.recent_prices) if s.recent_prices else "",
             previous_price_cents=s.recent_prices[-2] if len(s.recent_prices) > 1 else None,
         )
-        for wid, s in SqliteOfferQueries(conn).summaries(wish_ids).items()
+        for wid, s in offer_queries(conn).summaries(wish_ids).items()
     }
 
 
-def _last_messages(conn: sqlite3.Connection, channel_ids: Sequence[int]) -> Mapping[int, datetime]:
-    return SqliteIngestionQueries(conn).last_message_at(channel_ids)
+def _last_messages(conn: Database, channel_ids: Sequence[int]) -> Mapping[int, datetime]:
+    return ingestion_queries(conn).last_message_at(channel_ids)
 
 
-def _wish_deleted(conn: sqlite3.Connection, wish_id: int) -> None:
-    SqliteOfferRepository(conn).delete_wish_data(wish_id)
+def _wish_deleted(conn: Database, wish_id: int) -> None:
+    offer_repo(conn).delete_wish_data(wish_id)
 
 
-def _active_channels(conn: sqlite3.Connection) -> list[tuple[int, str, int, datetime]]:
+def _active_channels(conn: Database) -> list[tuple[int, str, int, datetime]]:
     return [
         (c.telegram_id, c.name or c.ref, c.silent_after_hours, c.created_at)
-        for c in SqliteChannelRepository(conn).list_enabled_active()
+        for c in channel_repo(conn).list_enabled_active()
         if c.telegram_id is not None
     ]
 
 
-def _recent_failures(conn: sqlite3.Connection) -> list[tuple[str, str, datetime]]:
+def _recent_failures(conn: Database) -> list[tuple[str, str, datetime]]:
     names = _wish_names(conn)
     return [
         (names.get(a.wish_id, f"#{a.wish_id}"), a.status.value, a.created_at)
-        for a in SqliteAlertQueries(conn).recent_failures(_RECENT_FAILURES)
+        for a in alert_queries(conn).recent_failures(_RECENT_FAILURES)
     ]
 
 
-def _enrich_status(conn: sqlite3.Connection) -> dict[str, object] | None:
-    beat = SqliteLinkRepository(conn).heartbeat()
+def _enrich_status(conn: Database) -> dict[str, object] | None:
+    beat = link_repo(conn).heartbeat()
     if beat is None:
         return None
     return {"last_run_at": beat.last_run_at, "pending": beat.pending, "blocked": beat.blocked}
 
 
-def _notifier_status(conn: sqlite3.Connection) -> dict[str, object] | None:
+def _notifier_status(conn: Database) -> dict[str, object] | None:
     try:
-        row = SqliteNotifierStateStore(conn).get()
-    except sqlite3.OperationalError:
+        row = notifier_state(conn).get()
+    except (sqlite3.OperationalError, ProgrammingError):
         return None
     if row is None:
         return None
@@ -205,16 +208,16 @@ def _notifier_status(conn: sqlite3.Connection) -> dict[str, object] | None:
 def _seed_admin(settings: Settings) -> None:
     """Fill the seeded admin from WEB_PASSWORD_HASH / ALERT_CHAT_ID; skip an unmigrated database."""
     try:
-        conn = connect(settings.db_path)
+        conn = open_database(settings)
         try:
             ensure_admin(
-                SqliteUserRepository(conn),
+                user_repo(conn),
                 password_hash=settings.web_password_hash,
                 chat_id=settings.alert_chat_id,
             )
         finally:
-            conn.close()
-    except sqlite3.OperationalError:
+            close_database(conn)
+    except (sqlite3.OperationalError, ProgrammingError):
         log.warning("admin_seed_skipped")
 
 
@@ -241,6 +244,7 @@ def create_app(
     )
     templates = _build_templates(settings.app_timezone)
     app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url) if settings.database_url else None
     app.state.templates = templates
     clock = clock or SystemClock()
     app.state.clock = clock
@@ -255,11 +259,11 @@ def create_app(
     @app.post("/login")
     def login(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         username: str = Form(""),
         password: str = Form(""),
     ) -> Response:
-        commands = UserCommands(SqliteUserRepository(conn), clock, hash_password, verify_password)
+        commands = UserCommands(user_repo(conn), clock, hash_password, verify_password)
         found: list[int] = []
 
         def verify() -> bool:
@@ -318,8 +322,8 @@ def create_app(
 
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
-    def make_commands(conn: sqlite3.Connection) -> UserCommands:
-        return UserCommands(SqliteUserRepository(conn), clock, hash_password, verify_password)
+    def make_commands(conn: Database) -> UserCommands:
+        return UserCommands(user_repo(conn), clock, hash_password, verify_password)
 
     async def send_test(chat_id: int) -> str | None:
         return await app.state.tester.send_one(chat_id)
@@ -337,11 +341,11 @@ def create_app(
                 get_conn=get_conn,
                 current_user=require_user,
                 public_key=settings.vapid_public_key or "",
-                make_store=SqlitePushSubscriptionStore,
+                make_store=push_subscriptions,
                 make_notifier=lambda conn: WebPushNotifier(
                     sender,
-                    SqlitePushSubscriptionStore(conn),
-                    AccountsActiveUsers(SqliteUserRepository(conn)),
+                    push_subscriptions(conn),
+                    AccountsActiveUsers(user_repo(conn)),
                 ),
                 clock=clock,
             ),
@@ -365,7 +369,7 @@ def create_app(
             admin_user=require_admin,
             templates=templates,
             make_commands=make_commands,
-            make_repo=SqliteUserRepository,
+            make_repo=user_repo,
             send_test_many=send_test_many,
         ),
         prefix="/usuarios",
@@ -376,7 +380,7 @@ def create_app(
             get_conn=get_conn,
             current_user=require_user,
             templates=templates,
-            make_repo=SqliteWishRepository,
+            make_repo=wish_repo,
             summaries=_wish_card_stats,
             on_deleted=_wish_deleted,
         ),
@@ -387,7 +391,7 @@ def create_app(
         build_channels_router(
             get_conn=get_conn,
             templates=templates,
-            make_repo=SqliteChannelRepository,
+            make_repo=channel_repo,
             clock=clock,
             last_messages=_last_messages,
         ),
@@ -400,10 +404,10 @@ def create_app(
             current_user=require_user,
             user_wish_ids=_user_wish_ids,
             templates=templates,
-            make_queries=SqliteAlertQueries,
+            make_queries=alert_queries,
             wish_names=_wish_names,
             channel_names=_channel_names,
-            product_links=lambda conn, pairs: SqliteOfferQueries(conn).product_links(pairs),
+            product_links=lambda conn, pairs: offer_queries(conn).product_links(pairs),
         ),
         prefix="/alerts",
         dependencies=[Depends(require_user)],
@@ -412,7 +416,7 @@ def create_app(
         build_status_router(
             get_conn=get_conn,
             templates=templates,
-            make_queries=SqliteIngestionQueries,
+            make_queries=ingestion_queries,
             channels=_active_channels,
             recent_failures=_recent_failures,
             clock=clock,
@@ -429,7 +433,7 @@ def create_app(
             get_conn=get_conn,
             current_user=require_user,
             templates=templates,
-            make_queries=SqliteOfferQueries,
+            make_queries=offer_queries,
             channel_names=_channel_names,
             get_wish=_wish_info,
             request_retro=_request_retro,
@@ -437,7 +441,7 @@ def create_app(
             tz=settings.app_timezone,
             retention_days=settings.retention_days,
             image_copy=lambda channel_id, message_id: images.get(channel_id, message_id),
-            post_image_url=lambda conn, channel_id, message_id: SqlitePostImageRepository(conn).get(
+            post_image_url=lambda conn, channel_id, message_id: post_image_repo(conn).get(
                 channel_id, message_id
             ),
         ),

@@ -15,8 +15,8 @@ from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubsc
 from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.alerting.domain.push import PushSubscription
 from velkgram.alerting.services.fanout import FanOutNotifier
-from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.collector.main import build_notifier
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.shared.config import Settings
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations

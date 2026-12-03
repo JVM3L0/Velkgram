@@ -1,6 +1,5 @@
 """Channels web routes. Built by `build_router`; the app injects its collaborators."""
 
-import sqlite3
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
 from typing import Annotated
@@ -10,6 +9,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from velkgram.channels import Channel, ChannelCommands, ChannelRepository, InvalidChannel
+from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 from velkgram.shared.timeago import ago
 
@@ -18,23 +18,21 @@ _NOT_FOUND = "Canal não encontrado"
 
 def build_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     templates: Jinja2Templates,
-    make_repo: Callable[[sqlite3.Connection], ChannelRepository],
+    make_repo: Callable[[Database], ChannelRepository],
     clock: Clock,
     last_messages: Callable[
-        [sqlite3.Connection, Sequence[int]], Mapping[int, datetime]
+        [Database, Sequence[int]], Mapping[int, datetime]
     ] = lambda _c, _ids: {},
 ) -> APIRouter:
     router = APIRouter()
 
-    def commands(conn: sqlite3.Connection) -> tuple[ChannelRepository, ChannelCommands]:
+    def commands(conn: Database) -> tuple[ChannelRepository, ChannelCommands]:
         repo = make_repo(conn)
         return repo, ChannelCommands(repo, clock)
 
-    def row_contexts(
-        conn: sqlite3.Connection, channels: Sequence[Channel]
-    ) -> list[dict[str, object]]:
+    def row_contexts(conn: Database, channels: Sequence[Channel]) -> list[dict[str, object]]:
         ids = [c.telegram_id for c in channels if c.telegram_id is not None]
         last = last_messages(conn, ids) if ids else {}
         now = clock.now()
@@ -50,7 +48,7 @@ def build_router(
 
     def page(
         request: Request,
-        conn: sqlite3.Connection,
+        conn: Database,
         repo: ChannelRepository,
         *,
         error: str | None = None,
@@ -64,16 +62,14 @@ def build_router(
         )
 
     @router.get("")
-    def list_channels(
-        request: Request, conn: Annotated[sqlite3.Connection, Depends(get_conn)]
-    ) -> Response:
+    def list_channels(request: Request, conn: Annotated[Database, Depends(get_conn)]) -> Response:
         repo, _ = commands(conn)
         return page(request, conn, repo)
 
     @router.post("")
     def add(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         ref: str = Form(""),
     ) -> Response:
         repo, cmds = commands(conn)
@@ -85,7 +81,7 @@ def build_router(
 
     @router.post("/{channel_id}/toggle")
     def toggle(
-        request: Request, channel_id: int, conn: Annotated[sqlite3.Connection, Depends(get_conn)]
+        request: Request, channel_id: int, conn: Annotated[Database, Depends(get_conn)]
     ) -> Response:
         repo, cmds = commands(conn)
         current = repo.get(channel_id)
@@ -99,7 +95,7 @@ def build_router(
         return templates.TemplateResponse(request, "_channel_row.html", row)
 
     @router.post("/{channel_id}/delete")
-    def delete(channel_id: int, conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> Response:
+    def delete(channel_id: int, conn: Annotated[Database, Depends(get_conn)]) -> Response:
         _, cmds = commands(conn)
         cmds.remove(channel_id)
         return RedirectResponse("/channels", status_code=303)

@@ -43,9 +43,19 @@ def read_versions(conn: sqlite3.Connection) -> dict[str, int]:
     return {str(r[0]): int(r[1]) for r in rows}
 
 
-def make_engine(url: str, *, pool_size: int = 10) -> Engine:
+# What the apps hand around as "the database": one SQLite connection, or the Postgres engine
+# (thread-safe, it pools its own connections). `apps/storage.py` turns it into adapters.
+Database = sqlite3.Connection | Engine
+
+
+def make_engine(url: str, *, pool_size: int = 10, connect_timeout: int = 10) -> Engine:
     """Sync SQLAlchemy engine; `pool_pre_ping` survives Railway restarting Postgres."""
-    return create_engine(url, pool_size=pool_size, pool_pre_ping=True)
+    return create_engine(
+        url,
+        pool_size=pool_size,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": connect_timeout},
+    )
 
 
 @contextmanager

@@ -1,6 +1,5 @@
 """Offers web routes (feed). Built by `build_router`; the app injects its collaborators."""
 
-import sqlite3
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -50,6 +49,7 @@ from velkgram.offers.web.format import (
     relative_time,
     safe_href,
 )
+from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
 _VIEWS = ("cards", "list")
@@ -305,18 +305,18 @@ def _card_image(card: OfferCard) -> str | None:
 
 def build_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     current_user: Callable[..., User],
     templates: Jinja2Templates,
-    make_queries: Callable[[sqlite3.Connection], OfferQueries],
-    channel_names: Callable[[sqlite3.Connection], dict[int, str]],
-    get_wish: Callable[[sqlite3.Connection, int], WishInfo | None],
-    request_retro: Callable[[sqlite3.Connection, int], None],
+    make_queries: Callable[[Database], OfferQueries],
+    channel_names: Callable[[Database], dict[int, str]],
+    get_wish: Callable[[Database, int], WishInfo | None],
+    request_retro: Callable[[Database, int], None],
     clock: Clock,
     tz: ZoneInfo,
     retention_days: int,
     image_copy: Callable[[int, int], bytes | None],
-    post_image_url: Callable[[sqlite3.Connection, int, int], str | None],
+    post_image_url: Callable[[Database, int, int], str | None],
 ) -> APIRouter:
     router = APIRouter()
 
@@ -374,7 +374,7 @@ def build_router(
             seen_count=len(card.seen_channel_ids),
         )
 
-    def wish_or_404(conn: sqlite3.Connection, raw_id: str, user: User) -> WishInfo:
+    def wish_or_404(conn: Database, raw_id: str, user: User) -> WishInfo:
         """The user's own wish; someone else's looks exactly like one that does not exist."""
         wish_id = _int_or_none(raw_id)
         wish = get_wish(conn, wish_id) if wish_id and 0 < wish_id <= SQLITE_MAX_INT else None
@@ -419,7 +419,7 @@ def build_router(
     def product(
         request: Request,
         wish_id: str,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         range_raw: Annotated[str, Query(alias="range")] = _DEFAULT_RANGE,
     ) -> Response:
@@ -464,7 +464,7 @@ def build_router(
     def product_matches(
         request: Request,
         wish_id: str,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         cursor: str = "",
     ) -> Response:
@@ -490,7 +490,7 @@ def build_router(
     def product_chart(
         request: Request,
         wish_id: str,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         range_raw: Annotated[str, Query(alias="range")] = _DEFAULT_RANGE,
     ) -> Response:
@@ -504,7 +504,7 @@ def build_router(
     def product_history(
         request: Request,
         wish_id: str,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         wish = wish_or_404(conn, wish_id, user)
@@ -516,7 +516,7 @@ def build_router(
     def product_retry(
         request: Request,
         wish_id: str,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         wish = wish_or_404(conn, wish_id, user)
@@ -604,7 +604,7 @@ def build_router(
     @router.get("/novidades", response_class=HTMLResponse)
     def feed_news(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         since: str = "",
         q: str = "",
         min_raw: Annotated[str, Query(alias="min")] = "",
@@ -626,7 +626,7 @@ def build_router(
     @router.get("/cupons/novidades", response_class=HTMLResponse)
     def coupons_news(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         since: str = "",
         q: str = "",
         loja: Annotated[list[str] | None, Query()] = None,
@@ -644,7 +644,7 @@ def build_router(
     @router.get("/", response_class=HTMLResponse)
     def feed(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         q: str = "",
         min_raw: Annotated[str, Query(alias="min")] = "",
         max_raw: Annotated[str, Query(alias="max")] = "",
@@ -728,7 +728,7 @@ def build_router(
         return rows
 
     def compare_context(
-        channel_id: int, message_id: int, range_key: str, conn: sqlite3.Connection
+        channel_id: int, message_id: int, range_key: str, conn: Database
     ) -> dict[str, object]:
         if not all(abs(v) <= SQLITE_MAX_INT for v in (channel_id, message_id)):
             raise HTTPException(status_code=404, detail="Produto não encontrado")
@@ -780,7 +780,7 @@ def build_router(
     def post_image(
         channel_id: int,
         message_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
     ) -> Response:
         data = image_copy(channel_id, message_id)
         if data is not None:
@@ -802,7 +802,7 @@ def build_router(
         request: Request,
         channel_id: int,
         message_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         range_raw: Annotated[str, Query(alias="range")] = _DEFAULT_RANGE,
     ) -> Response:
         range_key = range_raw if range_raw in _RANGES else _DEFAULT_RANGE
@@ -814,7 +814,7 @@ def build_router(
         request: Request,
         channel_id: int,
         message_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         range_raw: Annotated[str, Query(alias="range")] = _DEFAULT_RANGE,
     ) -> Response:
         range_key = range_raw if range_raw in _RANGES else _DEFAULT_RANGE
@@ -824,7 +824,7 @@ def build_router(
     @router.get("/cupons", response_class=HTMLResponse)
     def coupons_page(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         q: str = "",
         loja: Annotated[list[str] | None, Query()] = None,
         ativos: Annotated[list[str] | None, Query()] = None,

@@ -1,7 +1,6 @@
 """Alerts web routes (read-only history). Built by `build_router`."""
 
 import logging
-import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from typing import Annotated
 
@@ -11,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from velkgram.accounts import User
 from velkgram.alerting import Alert, AlertKind, AlertQueries, AlertStatus, format_brl, telegram_link
+from velkgram.shared.db import Database
 
 logger = logging.getLogger(__name__)
 
@@ -49,15 +49,15 @@ def _parse_page(raw: str | None) -> int:
 
 def build_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     current_user: Callable[..., User],
     templates: Jinja2Templates,
-    make_queries: Callable[[sqlite3.Connection], AlertQueries],
-    user_wish_ids: Callable[[sqlite3.Connection, int], list[int]],
-    wish_names: Callable[[sqlite3.Connection], dict[int, str]],
-    channel_names: Callable[[sqlite3.Connection], dict[int, str]],
+    make_queries: Callable[[Database], AlertQueries],
+    user_wish_ids: Callable[[Database, int], list[int]],
+    wish_names: Callable[[Database], dict[int, str]],
+    channel_names: Callable[[Database], dict[int, str]],
     product_links: (
-        Callable[[sqlite3.Connection, Sequence[tuple[int, int]]], dict[tuple[int, int], str]] | None
+        Callable[[Database, Sequence[tuple[int, int]]], dict[tuple[int, int], str]] | None
     ) = None,
 ) -> APIRouter:
     router = APIRouter()
@@ -71,9 +71,7 @@ def build_router(
             return alert.offer_channel_id, alert.offer_message_id
         return alert.channel_id, alert.message_id
 
-    def lookup_links(
-        conn: sqlite3.Connection, alerts: Sequence[Alert]
-    ) -> dict[tuple[int, int], str]:
+    def lookup_links(conn: Database, alerts: Sequence[Alert]) -> dict[tuple[int, int], str]:
         if product_links is None or not alerts:
             return {}
         try:
@@ -109,7 +107,7 @@ def build_router(
     @router.get("")
     def list_alerts(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         page: str | None = None,
     ) -> Response:

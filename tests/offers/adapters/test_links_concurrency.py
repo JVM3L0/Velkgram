@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.timing import within
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.sqlite.links import SqliteLinkRepository
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository, to_iso
 from velkgram.offers.domain.models import Offer

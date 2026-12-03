@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import Engine
 
 from tests.fakes.repositories import InMemoryOfferRepository
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.postgres.repository import PostgresOfferRepository
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.domain.models import (

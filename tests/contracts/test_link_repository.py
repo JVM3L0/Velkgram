@@ -14,7 +14,7 @@ from tests.fakes.repositories import (
     InMemoryLinkRepository,
     InMemoryOfferRepository,
 )
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers import OfferBuilder, SourceMessage, rebuild_offers
 from velkgram.offers.adapters.postgres.links import PostgresLinkRepository
 from velkgram.offers.adapters.postgres.repository import PostgresOfferRepository

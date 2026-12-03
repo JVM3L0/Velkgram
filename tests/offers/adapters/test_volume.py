@@ -29,7 +29,7 @@ import pytest
 
 from tests.offers.adapters._queries_helpers import T0
 from tests.timing import within
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository, to_iso
 from velkgram.offers.ports.queries import (

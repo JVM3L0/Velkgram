@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Engine
 
 from tests.fakes.repositories import InMemoryPostImageRepository
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.postgres.post_images import PostgresPostImageRepository
 from velkgram.offers.adapters.sqlite.post_images import SqlitePostImageRepository
 from velkgram.offers.domain.channel_page import PostImage

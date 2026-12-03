@@ -7,7 +7,8 @@ from tests.fakes.bot_client import FakeBotClient
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.apps import notifier_wiring
-from velkgram.apps.cli import MIGRATION_PACKAGES, main
+from velkgram.apps.cli import main
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations
 

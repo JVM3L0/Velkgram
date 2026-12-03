@@ -22,8 +22,8 @@ from tests.timing import within
 from velkgram.alerting.adapters.wishlist_api import WishlistApiReader
 from velkgram.alerting.domain.dedup import DedupCache
 from velkgram.alerting.services.evaluate import Evaluator
-from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.enrichment import EnricherHost
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.ingestion.services.ingest import Ingestor
 from velkgram.offers.domain.links import FetchOutcome, FetchPlan
 from velkgram.shared.adapters.bus_memory import MemoryBus

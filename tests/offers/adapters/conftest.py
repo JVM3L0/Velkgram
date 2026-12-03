@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, text
 
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.postgres.links import PostgresLinkRepository
 from velkgram.offers.adapters.postgres.queries import PostgresOfferQueries
 from velkgram.offers.adapters.postgres.repository import PostgresOfferRepository

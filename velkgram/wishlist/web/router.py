@@ -1,7 +1,6 @@
 """Wishlist web routes. Built by `build_router`; the app injects its collaborators."""
 
 import re
-import sqlite3
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from typing import Annotated
@@ -11,6 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from velkgram.accounts import User
+from velkgram.shared.db import Database
 from velkgram.wishlist import InvalidWish, Wish, WishCommands, WishRepository
 from velkgram.wishlist.web.view import WishCardStats
 
@@ -37,30 +37,28 @@ def _lines(raw: str) -> tuple[str, ...]:
 
 def build_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     current_user: Callable[..., User],
     templates: Jinja2Templates,
-    make_repo: Callable[[sqlite3.Connection], WishRepository],
+    make_repo: Callable[[Database], WishRepository],
     summaries: Callable[
-        [sqlite3.Connection, Sequence[int]], Mapping[int, WishCardStats]
+        [Database, Sequence[int]], Mapping[int, WishCardStats]
     ] = lambda _c, _ids: {},
-    on_deleted: Callable[[sqlite3.Connection, int], None] = lambda _c, _id: None,
+    on_deleted: Callable[[Database, int], None] = lambda _c, _id: None,
 ) -> APIRouter:
     router = APIRouter()
 
-    def card_context(conn: sqlite3.Connection, wishes: Sequence[Wish]) -> list[dict[str, object]]:
+    def card_context(conn: Database, wishes: Sequence[Wish]) -> list[dict[str, object]]:
         ids = [w.id for w in wishes if w.id is not None]
         stats = summaries(conn, ids)
         return [{"wish": w, "stats": stats.get(w.id) if w.id is not None else None} for w in wishes]
 
-    def list_context(
-        conn: sqlite3.Connection, repo: WishRepository, user: User
-    ) -> dict[str, object]:
+    def list_context(conn: Database, repo: WishRepository, user: User) -> dict[str, object]:
         # Stable sort: paused wishes sink, each group keeps the repository order.
         wishes = sorted(repo.list_for_user(user.id or 0), key=lambda w: not w.enabled)
         return {"cards": card_context(conn, wishes)}
 
-    def commands(conn: sqlite3.Connection) -> tuple[WishRepository, WishCommands]:
+    def commands(conn: Database) -> tuple[WishRepository, WishCommands]:
         repo = make_repo(conn)
         return repo, WishCommands(repo)
 
@@ -96,7 +94,7 @@ def build_router(
     @router.get("")
     def list_wishes(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         repo, _ = commands(conn)
@@ -122,7 +120,7 @@ def build_router(
     @router.post("/new")
     def create(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         name: str = Form(""),
         required_terms: str = Form(""),
@@ -151,7 +149,7 @@ def build_router(
     def edit_form(
         request: Request,
         wish_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         repo, _ = commands(conn)
@@ -162,7 +160,7 @@ def build_router(
     def edit(
         request: Request,
         wish_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         name: str = Form(""),
         required_terms: str = Form(""),
@@ -197,7 +195,7 @@ def build_router(
     def toggle(
         request: Request,
         wish_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         repo, cmds = commands(conn)
@@ -210,7 +208,7 @@ def build_router(
     @router.post("/{wish_id}/delete")
     def delete(
         wish_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         repo, cmds = commands(conn)

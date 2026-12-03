@@ -10,7 +10,13 @@ import logging
 import threading
 from collections.abc import Callable
 
-from velkgram.channels.adapters.sqlite.repository import SqliteChannelRepository
+from velkgram.apps.storage import (
+    channel_repo,
+    close_database,
+    link_repo,
+    open_database,
+    post_image_repo,
+)
 from velkgram.offers import LinkEnricher
 from velkgram.offers.adapters.channels_api import ChannelsApiPublicChannels
 from velkgram.offers.adapters.fs.image_store import FsImageStore
@@ -18,8 +24,6 @@ from velkgram.offers.adapters.http.channel_pages import HttpxChannelPages
 from velkgram.offers.adapters.http.fetcher import HttpxFetcher, configure_fetch_logging
 from velkgram.offers.adapters.http.image_downloader import HttpxImageDownloader
 from velkgram.offers.adapters.image.pillow_thumbnailer import PillowThumbnailer
-from velkgram.offers.adapters.sqlite.links import SqliteLinkRepository
-from velkgram.offers.adapters.sqlite.post_images import SqlitePostImageRepository
 from velkgram.offers.ports.fetcher import Fetcher
 from velkgram.offers.ports.image_files import ImageDownloader
 from velkgram.offers.ports.post_images import ChannelPages
@@ -27,7 +31,6 @@ from velkgram.offers.services.image_cache import ImageCache
 from velkgram.offers.services.post_images import PostImageSync
 from velkgram.shared.adapters.clock_system import SystemClock
 from velkgram.shared.config import Settings
-from velkgram.shared.db import connect
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +46,7 @@ def run_post_images(
 ) -> None:
     """Keep post image URLs and their local copies fresh; its own connection, since it runs on
     its own thread."""
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
         clock = SystemClock()
         cache = ImageCache(
@@ -55,15 +58,15 @@ def run_post_images(
             settings.retention_days,
         )
         PostImageSync(
-            ChannelsApiPublicChannels(SqliteChannelRepository(conn)),
+            ChannelsApiPublicChannels(channel_repo(conn)),
             make_pages(),
-            SqlitePostImageRepository(conn),
+            post_image_repo(conn),
             clock,
             settings.retention_days,
             cache,
         ).run(stop)
     finally:
-        conn.close()
+        close_database(conn)
 
 
 class EnricherHost:
@@ -111,14 +114,14 @@ class EnricherHost:
         self._threads.clear()
 
     def _enrich(self) -> None:
-        conn = connect(self._settings.db_path)
+        conn = open_database(self._settings)
         try:
             enricher = LinkEnricher(
-                SqliteLinkRepository(conn), self._make_fetcher(), SystemClock(), wake=self._wake
+                link_repo(conn), self._make_fetcher(), SystemClock(), wake=self._wake
             )
             enricher.run(self._stop)
         finally:
-            conn.close()
+            close_database(conn)
 
     def _supervised(self, name: str, work: Callable[[], None]) -> None:
         """Run `work` until stopped; a crash is logged and the worker starts again."""

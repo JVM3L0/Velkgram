@@ -4,29 +4,32 @@ import asyncio
 import logging
 import os
 import signal
-import sqlite3
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
 
 from telethon import TelegramClient
 
-from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
 from velkgram.alerting import Notifier
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers, AccountsChatDirectory
 from velkgram.alerting.adapters.notify_log import LogNotifier
 from velkgram.alerting.adapters.notify_telegram import BotClient, TelegramBotNotifier
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
 from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
-from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
-from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
 from velkgram.alerting.ports.notifier_state import NotifierStateStore, NotifierStatus
 from velkgram.alerting.ports.push_sender import PushSender
 from velkgram.alerting.services.fanout import FanOutNotifier
 from velkgram.alerting.services.routing import UserRoutedNotifier
-from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.collector.collector import Collector
 from velkgram.apps.enrichment import EnricherHost
 from velkgram.apps.notifier_wiring import ChatHolder, make_bot_client
+from velkgram.apps.storage import (
+    change_signal,
+    migrate,
+    notifier_state,
+    open_database,
+    push_subscriptions,
+    user_repo,
+)
 from velkgram.ingestion.adapters.telethon.client import (
     build_client,
     is_auth_fatal,
@@ -35,12 +38,10 @@ from velkgram.ingestion.adapters.telethon.gateway import TelethonGateway
 from velkgram.ingestion.adapters.telethon.listener import register_handlers
 from velkgram.shared.adapters.bus_memory import MemoryBus
 from velkgram.shared.adapters.clock_system import SystemClock
-from velkgram.shared.adapters.signal_polling import PollingChangeSignal
 from velkgram.shared.config import Settings, load_settings
-from velkgram.shared.db import connect
+from velkgram.shared.db import Database
 from velkgram.shared.events import ChannelsChanged, WishlistChanged
 from velkgram.shared.logging import configure_logging
-from velkgram.shared.migrate import apply_migrations
 from velkgram.shared.ports import ChangeSignal, Clock
 
 log = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ async def _notify_start_failure(notifier: Notifier, exc: Exception) -> None:
 
 def build_notifier(
     settings: Settings,
-    conn: sqlite3.Connection,
+    conn: Database,
     clock: Clock,
     bot_client: BotClient | None = None,
     push_sender: PushSender | None = None,
@@ -135,8 +136,8 @@ def build_notifier(
         )
         push = WebPushNotifier(
             sender,
-            SqlitePushSubscriptionStore(conn),
-            AccountsActiveUsers(SqliteUserRepository(conn)),
+            push_subscriptions(conn),
+            AccountsActiveUsers(user_repo(conn)),
             timeout_s=PUSH_TIMEOUT_S,
         )
         # Push first; users without a device (or whose pushes fail) keep getting Telegram.
@@ -146,11 +147,11 @@ def build_notifier(
 
 def _build_primary_notifier(
     settings: Settings,
-    conn: sqlite3.Connection,
+    conn: Database,
     clock: Clock,
     bot_client: BotClient | None,
 ) -> tuple[Notifier, TelegramBotNotifier | None, ChatHolder | None]:
-    state = SqliteNotifierStateStore(conn)
+    state = notifier_state(conn)
     if settings.notifier != "telegram":
         state.set(NotifierStatus.DISABLED, None, clock.now())
         return LogNotifier(), None, None
@@ -167,9 +168,7 @@ def _build_primary_notifier(
         state=state,
         clock=clock,
     )
-    directory = AccountsChatDirectory(
-        SqliteUserRepository(conn), admin_fallback=lambda: holder.resolve(state)
-    )
+    directory = AccountsChatDirectory(user_repo(conn), admin_fallback=lambda: holder.resolve(state))
     # Each alert goes to the chat of its user; system messages stay on the bot's own chat.
     return UserRoutedNotifier(bot, directory), bot, holder
 
@@ -203,8 +202,8 @@ async def run(
     enricher: EnricherHost | None = None,
 ) -> None:
     clock = SystemClock()
-    conn = connect(settings.db_path)
-    apply_migrations(conn, MIGRATION_PACKAGES)  # fatal() writes a heartbeat row
+    conn = open_database(settings)
+    migrate(conn)  # fatal() writes a heartbeat row
     gateway = TelethonGateway(client, clock)
     bot: TelegramBotNotifier | None = None
     holder: ChatHolder | None = None
@@ -235,11 +234,11 @@ async def run(
                 await collector.fatal("session not authorized")
             else:
                 if holder is not None:
-                    await remember_chat(client, holder, SqliteNotifierStateStore(conn))
+                    await remember_chat(client, holder, notifier_state(conn))
                 await gateway.warm_entity_cache()
                 register_handlers(client, collector.ingestor, clock)
                 # Baseline before start(): web changes made during startup are still published.
-                signal = PollingChangeSignal(conn)
+                signal = change_signal(conn)
                 try:
                     await collector.start()
                 except Exception as exc:

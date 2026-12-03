@@ -2,7 +2,6 @@
 
 import json
 import re
-import sqlite3
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 
@@ -14,6 +13,7 @@ from velkgram.alerting.domain.models import AlertMessage
 from velkgram.alerting.domain.push import PushSubscription, is_allowed_endpoint
 from velkgram.alerting.ports.notifier import NotConfigured, Notifier, NotifierError
 from velkgram.alerting.ports.push_subscriptions import PushSubscriptionStore
+from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
 _MAX_BODY = 8192
@@ -62,11 +62,11 @@ def _endpoint(data: dict[str, Any] | None) -> str | None:
 
 def build_push_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     current_user: Callable[..., User],
     public_key: str,
-    make_store: Callable[[sqlite3.Connection], PushSubscriptionStore],
-    make_notifier: Callable[[sqlite3.Connection], Notifier],
+    make_store: Callable[[Database], PushSubscriptionStore],
+    make_notifier: Callable[[Database], Notifier],
     clock: Clock,
 ) -> APIRouter:
     router = APIRouter()
@@ -78,7 +78,7 @@ def build_push_router(
     @router.post("/subscribe")
     async def subscribe(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         data = await _json_object(request)
@@ -98,7 +98,7 @@ def build_push_router(
     @router.post("/unsubscribe")
     async def unsubscribe(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         endpoint = _endpoint(await _json_object(request))
@@ -110,7 +110,7 @@ def build_push_router(
     @router.post("/status")
     async def status(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         endpoint = _endpoint(await _json_object(request))
@@ -120,7 +120,7 @@ def build_push_router(
 
     @router.post("/teste")
     async def test_push(
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
         message = AlertMessage(

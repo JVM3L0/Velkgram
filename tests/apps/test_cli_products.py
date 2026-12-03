@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from tests.offers.adapters._queries_helpers import T0, offer, put
-from velkgram.apps.cli import MIGRATION_PACKAGES, main
+from velkgram.apps.cli import main
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations
 

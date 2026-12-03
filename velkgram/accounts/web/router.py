@@ -1,7 +1,6 @@
 """Account web routes: a user's profile and the admin's user management."""
 
 import secrets
-import sqlite3
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import Annotated
 
@@ -12,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from velkgram.accounts.domain.models import InvalidUser, Role, User, validate_password
 from velkgram.accounts.ports.repository import UserRepository
 from velkgram.accounts.services.commands import UserCommands
+from velkgram.shared.db import Database
 
 _NOTICES = {
     "telegram": "Id do Telegram salvo",
@@ -45,10 +45,10 @@ def _test_failure(code: str) -> str:
 
 def build_profile_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     current_user: Callable[..., User],
     templates: Jinja2Templates,
-    make_commands: Callable[[sqlite3.Connection], UserCommands],
+    make_commands: Callable[[Database], UserCommands],
     send_test: Callable[[int], Awaitable[str | None]],
 ) -> APIRouter:
     router = APIRouter()
@@ -72,7 +72,7 @@ def build_profile_router(
     @router.post("/telegram")
     def save_chat(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         chat_id: str = Form(""),
     ) -> Response:
@@ -86,7 +86,7 @@ def build_profile_router(
     @router.post("/senha")
     def change_password(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
         current: str = Form(""),
         new: str = Form(""),
@@ -121,18 +121,18 @@ def build_profile_router(
 
 def build_users_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     admin_user: Callable[..., User],
     templates: Jinja2Templates,
-    make_commands: Callable[[sqlite3.Connection], UserCommands],
-    make_repo: Callable[[sqlite3.Connection], UserRepository],
+    make_commands: Callable[[Database], UserCommands],
+    make_repo: Callable[[Database], UserRepository],
     send_test_many: Callable[[Sequence[int]], Awaitable[dict[int, str | None]]],
 ) -> APIRouter:
     router = APIRouter()
 
     def page(
         request: Request,
-        conn: sqlite3.Connection,
+        conn: Database,
         *,
         error: str | None = None,
         generated: tuple[str, str] | None = None,
@@ -159,7 +159,7 @@ def build_users_router(
     @router.get("")
     def list_users(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
     ) -> Response:
         return page(request, conn)
@@ -167,7 +167,7 @@ def build_users_router(
     @router.post("/novo")
     def create(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
         username: str = Form(""),
         role: str = Form("user"),
@@ -184,7 +184,7 @@ def build_users_router(
     @router.post("/teste")
     async def broadcast_test(
         request: Request,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
     ) -> Response:
         """A test alert to every enabled user that has a Telegram id; say who was left out."""
@@ -210,7 +210,7 @@ def build_users_router(
     def reset_password(
         request: Request,
         user_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
     ) -> Response:
         user = existing(make_repo(conn), user_id)
@@ -223,7 +223,7 @@ def build_users_router(
     def set_enabled(
         request: Request,
         user_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
         enabled: str = Form("1"),
     ) -> Response:
@@ -238,7 +238,7 @@ def build_users_router(
     def set_chat(
         request: Request,
         user_id: int,
-        conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+        conn: Annotated[Database, Depends(get_conn)],
         _admin: Annotated[User, Depends(admin_user)],
         chat_id: str = Form(""),
     ) -> Response:

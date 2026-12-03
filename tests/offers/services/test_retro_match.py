@@ -10,7 +10,7 @@ import pytest
 from tests.fakes.clock import FakeClock
 from tests.fakes.repositories import FakeWishReader, InMemoryOfferRepository
 from tests.timing import within
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository, to_iso
 from velkgram.offers.domain.build import wish_fingerprint
 from velkgram.offers.domain.models import (

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.enrichment import EnricherHost
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.domain.links import FetchOutcome, FetchPlan
 from velkgram.shared.config import Settings
 from velkgram.shared.db import connect

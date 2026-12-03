@@ -1,6 +1,5 @@
 """Status web route (collector heartbeat, channel activity, recent failures)."""
 
-import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from typing import Annotated
@@ -11,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from velkgram.ingestion import ConnectionState, IngestionQueries
 from velkgram.ingestion.web.banner import collector_banner
+from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 from velkgram.shared.timeago import ago
 
@@ -37,21 +37,19 @@ def _bot_line(raw: dict[str, object] | None) -> str | None:
 
 def build_router(
     *,
-    get_conn: Callable[..., Iterator[sqlite3.Connection]],
+    get_conn: Callable[..., Iterator[Database]],
     templates: Jinja2Templates,
-    make_queries: Callable[[sqlite3.Connection], IngestionQueries],
-    channels: Callable[[sqlite3.Connection], list[tuple[int, str, int, datetime]]],
-    recent_failures: Callable[[sqlite3.Connection], list[tuple[str, str, datetime]]],
+    make_queries: Callable[[Database], IngestionQueries],
+    channels: Callable[[Database], list[tuple[int, str, int, datetime]]],
+    recent_failures: Callable[[Database], list[tuple[str, str, datetime]]],
     clock: Clock,
-    enrich_status: Callable[[sqlite3.Connection], dict[str, object] | None] | None = None,
-    notifier_status: Callable[[sqlite3.Connection], dict[str, object] | None] | None = None,
+    enrich_status: Callable[[Database], dict[str, object] | None] | None = None,
+    notifier_status: Callable[[Database], dict[str, object] | None] | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
     @router.get("")
-    def status(
-        request: Request, conn: Annotated[sqlite3.Connection, Depends(get_conn)]
-    ) -> Response:
+    def status(request: Request, conn: Annotated[Database, Depends(get_conn)]) -> Response:
         now = clock.now()
         queries = make_queries(conn)
         beat = queries.heartbeat()

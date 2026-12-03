@@ -21,12 +21,13 @@ from velkgram.alerting.adapters.notify_telegram import TelegramBotNotifier
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.alerting.services.routing import UserRoutedNotifier
-from velkgram.apps.cli import MIGRATION_PACKAGES, build_parser
+from velkgram.apps.cli import build_parser
 from velkgram.apps.collector import main as collector_main
 from velkgram.apps.collector.collector import Collector
 from velkgram.apps.collector.main import build_notifier, remember_chat, run, run_loops
 from velkgram.apps.enrichment import EnricherHost
 from velkgram.apps.notifier_wiring import ChatHolder
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.ingestion import TelegramDeferred
 from velkgram.shared.config import Settings
 from velkgram.shared.events import ChannelsChanged, MessageData, WishlistChanged

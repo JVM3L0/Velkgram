@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.apps.web.auth import hash_password
 from velkgram.apps.web.main import create_app
 from velkgram.shared.config import Settings

@@ -5,7 +5,8 @@ import pytest
 
 from tests.fakes.clock import FakeClock
 from tests.fakes.messages import NOW, msg
-from velkgram.apps.cli import MIGRATION_PACKAGES, main
+from velkgram.apps.cli import main
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.channels import ChannelCommands
 from velkgram.channels.adapters.sqlite.repository import SqliteChannelRepository
 from velkgram.ingestion.adapters.sqlite.repository import SqliteMessageRepository

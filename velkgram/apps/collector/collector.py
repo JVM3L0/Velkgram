@@ -9,11 +9,11 @@ from datetime import timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
+from sqlalchemy.exc import IntegrityError
+
 from velkgram.alerting import Alert, AlertKind, AlertMessage, Notifier, SuppressionRule
 from velkgram.alerting.adapters.accounts_api import active_user_ids
 from velkgram.alerting.adapters.offers_api import OffersActiveCoupons
-from velkgram.alerting.adapters.sqlite.repository import SqliteAlertRepository
 from velkgram.alerting.adapters.wishlist_api import WishlistApiReader
 from velkgram.alerting.domain.dedup import DedupCache
 from velkgram.alerting.domain.format import message_link
@@ -21,10 +21,18 @@ from velkgram.alerting.services.coupon_alerts import CouponAlerter
 from velkgram.alerting.services.evaluate import Evaluator
 from velkgram.alerting.services.reprocess import reprocess_unprocessed
 from velkgram.alerting.services.retry_failed import retry_failed, warm_cache
-from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.apps.collector.retention import RetentionSchedule
+from velkgram.apps.storage import (
+    alert_repo,
+    channel_repo,
+    message_repo,
+    migrate,
+    offer_queries,
+    offer_repo,
+    user_repo,
+    wish_repo,
+)
 from velkgram.channels import ChannelCommands, ChannelStatus
-from velkgram.channels.adapters.sqlite.repository import SqliteChannelRepository
 from velkgram.ingestion import (
     ChannelResolutionError,
     ConnectionWatcher,
@@ -38,7 +46,6 @@ from velkgram.ingestion import (
     purge_text_before,
     snapshot_cursors,
 )
-from velkgram.ingestion.adapters.sqlite.repository import SqliteMessageRepository
 from velkgram.offers import (
     OfferBuilder,
     RetroMatcher,
@@ -47,9 +54,8 @@ from velkgram.offers import (
     split_title,
     store_title,
 )
-from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
-from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.adapters.wishlist_api import WishlistApiWishReader
+from velkgram.shared.db import Database
 from velkgram.shared.events import (
     ChannelsChanged,
     CouponMatchedWish,
@@ -60,9 +66,7 @@ from velkgram.shared.events import (
     OfferCreated,
     WishlistChanged,
 )
-from velkgram.shared.migrate import apply_migrations
 from velkgram.shared.ports import Clock, EventBus
-from velkgram.wishlist.adapters.sqlite.repository import SqliteWishRepository
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +82,7 @@ def _classify(m: MessageData) -> tuple[str | None, bool]:
 class Collector:
     def __init__(
         self,
-        conn: sqlite3.Connection,
+        conn: Database,
         gateway: TelegramGateway,
         notifier: Notifier,
         clock: Clock,
@@ -106,12 +110,12 @@ class Collector:
         # Cursors taken before live messages could advance them (startup, disconnect, new channel).
         self._snapshot: dict[int, int | None] = {}
 
-        self._wish_repo = SqliteWishRepository(conn)
-        self._active_users = active_user_ids(SqliteUserRepository(conn))
-        self._channel_repo = SqliteChannelRepository(conn)
+        self._wish_repo = wish_repo(conn)
+        self._active_users = active_user_ids(user_repo(conn))
+        self._channel_repo = channel_repo(conn)
         self._channels = ChannelCommands(self._channel_repo, clock)
-        self._messages = SqliteMessageRepository(conn, clock)
-        self._alerts = SqliteAlertRepository(conn)
+        self._messages = message_repo(conn, clock)
+        self._alerts = alert_repo(conn)
         self._cache = DedupCache(_DEDUP_WINDOW, {SuppressionRule.wish_coupon: _COUPON_DEDUP_WINDOW})
 
         self.heartbeat = HeartbeatWriter(self._messages, clock)
@@ -133,7 +137,7 @@ class Collector:
             channel_names=lambda: self._names,
             on_alert_sent=self.heartbeat.count_alert,
             sleep=sleep,
-            coupons=OffersActiveCoupons(SqliteOfferQueries(conn)),
+            coupons=OffersActiveCoupons(offer_queries(conn)),
             classify=_classify,
             split_title=split_title,
             store_title=store_title,
@@ -147,7 +151,7 @@ class Collector:
             sleep=sleep,
             on_alert_sent=self.heartbeat.count_alert,
         )
-        self._offers = SqliteOfferRepository(conn)
+        self._offers = offer_repo(conn)
         offer_wishes = WishlistApiWishReader(self._wish_repo)
         self.offer_builder = OfferBuilder(self._offers, offer_wishes, clock, publish=bus.publish)
         # Default asyncio.sleep on purpose: the injected `sleep` is for backoff and loops only.
@@ -160,7 +164,7 @@ class Collector:
     # --- lifecycle -------------------------------------------------------------------------
 
     async def start(self) -> None:
-        apply_migrations(self._conn, MIGRATION_PACKAGES)
+        migrate(self._conn)
         self.reload_wishes()
         self._load_channels()
         self._take_snapshot()  # same sync step as enabling channels: no live message in between
@@ -307,7 +311,7 @@ class Collector:
                     )
                 except ChannelResolutionError as e:
                     self._fail_channel(channel.id, str(e))
-                except sqlite3.IntegrityError:
+                except (sqlite3.IntegrityError, IntegrityError):
                     log.exception("channel_activate_conflict", extra={"ref": channel.ref})
                     self._fail_channel(channel.id, "Canal já cadastrado")
                 except Exception:

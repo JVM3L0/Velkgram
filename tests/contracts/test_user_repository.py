@@ -9,7 +9,7 @@ from tests.fakes.repositories import InMemoryUserRepository
 from velkgram.accounts import Role, User, UserRepository
 from velkgram.accounts.adapters.postgres.repository import PostgresUserRepository
 from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations
 

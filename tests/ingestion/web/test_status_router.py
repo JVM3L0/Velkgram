@@ -282,8 +282,8 @@ def test_status_has_no_bot_line_when_the_callable_is_not_wired(tmp_path: Path) -
     from fastapi import FastAPI
     from starlette.middleware.sessions import SessionMiddleware
 
+    from velkgram.apps.storage import ingestion_queries
     from velkgram.apps.web.main import _build_templates  # pyright: ignore[reportPrivateUsage]
-    from velkgram.ingestion.adapters.sqlite.queries import SqliteIngestionQueries
     from velkgram.ingestion.web.router import build_router
 
     make_client(tmp_path)  # migrates the temp DB
@@ -299,7 +299,7 @@ def test_status_has_no_bot_line_when_the_callable_is_not_wired(tmp_path: Path) -
         build_router(
             get_conn=get_conn,
             templates=_build_templates(ZoneInfo("America/Sao_Paulo")),
-            make_queries=SqliteIngestionQueries,
+            make_queries=ingestion_queries,
             channels=lambda _c: [],
             recent_failures=lambda _c: [],
             clock=FakeClock(NOW),

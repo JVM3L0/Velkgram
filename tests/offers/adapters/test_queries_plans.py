@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.adapters.sqlite.queries import model_code_sql, store_product_sql
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations

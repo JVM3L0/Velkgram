@@ -2,7 +2,7 @@ import sqlite3
 from importlib.resources import files
 from pathlib import Path
 
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations
 

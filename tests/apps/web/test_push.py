@@ -13,7 +13,7 @@ from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubsc
 from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.alerting.domain.push import PushSubscription
 from velkgram.alerting.ports.push_sender import PushFailed
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.apps.web.main import create_app
 from velkgram.shared.config import Settings
 from velkgram.shared.db import connect

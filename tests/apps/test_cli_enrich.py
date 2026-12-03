@@ -9,7 +9,8 @@ import pytest
 
 from tests.fakes.images import FakeImageDownloader
 from velkgram.apps import cli
-from velkgram.apps.cli import MIGRATION_PACKAGES, main
+from velkgram.apps.cli import main
+from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.offers.domain.links import FetchOutcome, FetchPlan
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations

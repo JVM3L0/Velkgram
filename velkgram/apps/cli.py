@@ -5,7 +5,6 @@ import asyncio
 import getpass
 import os
 import signal
-import sqlite3
 import sys
 import threading
 from collections.abc import Callable, Sequence
@@ -14,28 +13,34 @@ from datetime import UTC, date, datetime
 
 from telethon.sessions import StringSession
 
-from velkgram.accounts import InvalidUser, Role, UserCommands, ensure_admin
-from velkgram.accounts.adapters.sqlite.repository import SqliteUserRepository
+from velkgram.accounts import InvalidUser, Role, UserCommands, UserRepository, ensure_admin
 from velkgram.alerting.adapters.notify_telegram import TelegramBotNotifier
-from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
-from velkgram.alerting.adapters.sqlite.queries import SqliteAlertQueries
 from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.alerting.ports.notifier import NotifierError
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.apps import notifier_wiring
 from velkgram.apps.enrichment import run_post_images
 from velkgram.apps.notifier_wiring import ChatHolder, MemoryNotifierStateStore
+from velkgram.apps.storage import (
+    alert_queries,
+    close_database,
+    ingestion_queries,
+    link_repo,
+    migrate,
+    notifier_state,
+    offer_queries,
+    offer_repo,
+    open_database,
+    user_repo,
+    wish_repo,
+)
 from velkgram.apps.web.auth import hash_password, verify_password
-from velkgram.ingestion.adapters.sqlite.queries import SqliteIngestionQueries
 from velkgram.ingestion.adapters.telethon.client import build_client
 from velkgram.offers import LinkEnricher, OfferBuilder, rebuild_offers
 from velkgram.offers.adapters.http.channel_pages import HttpxChannelPages
 from velkgram.offers.adapters.http.fetcher import HttpxFetcher, configure_fetch_logging
 from velkgram.offers.adapters.http.image_downloader import HttpxImageDownloader
 from velkgram.offers.adapters.ingestion_api import IngestionApiMessageSource
-from velkgram.offers.adapters.sqlite.links import SqliteLinkRepository
-from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
-from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.adapters.wishlist_api import WishlistApiWishReader
 from velkgram.offers.ports.fetcher import Fetcher
 from velkgram.offers.ports.image_files import ImageDownloader
@@ -48,35 +53,23 @@ from velkgram.reporting.services.metrics import build_report
 from velkgram.reporting.services.render import render_report
 from velkgram.shared.adapters.clock_system import SystemClock
 from velkgram.shared.config import Settings, load_settings
-from velkgram.shared.db import connect
+from velkgram.shared.db import Database
 from velkgram.shared.logging import configure_logging
-from velkgram.shared.migrate import apply_migrations
-from velkgram.wishlist.adapters.sqlite.repository import SqliteWishRepository
-
-MIGRATION_PACKAGES = (
-    "velkgram.shared",
-    "velkgram.accounts",
-    "velkgram.channels",
-    "velkgram.wishlist",
-    "velkgram.ingestion",
-    "velkgram.alerting",
-    "velkgram.offers",
-)
 
 
 def _migrate(_args: argparse.Namespace) -> int:
     settings = load_settings(os.environ)
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
-        applied = apply_migrations(conn, MIGRATION_PACKAGES)
+        applied = migrate(conn)
         ensure_admin(
-            SqliteUserRepository(conn),
+            user_repo(conn),
             password_hash=settings.web_password_hash,
             chat_id=settings.alert_chat_id,
         )
     finally:
-        conn.close()
+        close_database(conn)
     for name in applied:
         print(name)
     if not applied:
@@ -130,10 +123,10 @@ def _read_new_password() -> str | None:
 
 def _user_cmd(args: argparse.Namespace) -> int:
     settings = load_settings(os.environ)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
-        apply_migrations(conn, MIGRATION_PACKAGES)
-        repo = SqliteUserRepository(conn)
+        migrate(conn)
+        repo = user_repo(conn)
         commands = UserCommands(repo, SystemClock(), hash_password, verify_password)
         try:
             return _run_user_action(args, repo, commands)
@@ -141,12 +134,10 @@ def _user_cmd(args: argparse.Namespace) -> int:
             print(e.message_pt, file=sys.stderr)
             return 1
     finally:
-        conn.close()
+        close_database(conn)
 
 
-def _run_user_action(
-    args: argparse.Namespace, repo: SqliteUserRepository, commands: UserCommands
-) -> int:
+def _run_user_action(args: argparse.Namespace, repo: UserRepository, commands: UserCommands) -> int:
     action: str = args.action
     if action == "list":
         for u in repo.list_all():
@@ -200,10 +191,10 @@ def _overlapping(
 def _products(args: argparse.Namespace) -> int:
     """List the products that have a page with the same product in several stores."""
     settings = load_settings(os.environ)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
-        apply_migrations(conn, MIGRATION_PACKAGES)
-        queries = SqliteOfferQueries(conn)
+        migrate(conn)
+        queries = offer_queries(conn)
         page = queries.feed(FeedFilter(None, None, None, (), False, None), None, args.scan)
         groups: list[frozenset[tuple[int, int]]] = []
         entries: list[tuple[int, str]] = []  # (stores, line), parallel to `groups`
@@ -226,7 +217,7 @@ def _products(args: argparse.Namespace) -> int:
                 groups[at] = group
                 entries[at] = (stores, line)
     finally:
-        conn.close()
+        close_database(conn)
     rows = [e for e in entries if e[0] >= args.min_stores]
     if not rows:
         print(
@@ -257,35 +248,35 @@ def _report(args: argparse.Namespace) -> int:
     since: date = args.since
     until: date = args.until or datetime.now(UTC).date()
     settings = load_settings(os.environ)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
         report = build_report(
-            IngestionMessageStats(SqliteIngestionQueries(conn)),
-            AlertingAlertStats(SqliteAlertQueries(conn)),
+            IngestionMessageStats(ingestion_queries(conn)),
+            AlertingAlertStats(alert_queries(conn)),
             price_extractor(),
             since,
             until,
             args.price_per_mtok,
         )
     finally:
-        conn.close()
+        close_database(conn)
     print(render_report(report), end="")
     return 0
 
 
 def cmd_rebuild_offers(_args: argparse.Namespace) -> int:
     settings = load_settings(os.environ)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
-        apply_migrations(conn, MIGRATION_PACKAGES)
+        migrate(conn)
         builder = OfferBuilder(
-            SqliteOfferRepository(conn),
-            WishlistApiWishReader(SqliteWishRepository(conn)),
+            offer_repo(conn),
+            WishlistApiWishReader(wish_repo(conn)),
             SystemClock(),
         )
-        built = rebuild_offers(IngestionApiMessageSource(SqliteIngestionQueries(conn)), builder)
+        built = rebuild_offers(IngestionApiMessageSource(ingestion_queries(conn)), builder)
     finally:
-        conn.close()
+        close_database(conn)
     print(f"rebuilt {built} offers")
     return 0
 
@@ -310,12 +301,12 @@ def cmd_enrich(args: argparse.Namespace) -> int:
     settings = load_settings(os.environ)
     configure_logging(settings.log_level)
     configure_fetch_logging()
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     stop = threading.Event()
     previous = signal.signal(signal.SIGTERM, lambda _signum, _frame: stop.set())
     try:
-        apply_migrations(conn, MIGRATION_PACKAGES)
-        enricher = LinkEnricher(SqliteLinkRepository(conn), _make_fetcher(), SystemClock())
+        migrate(conn)
+        enricher = LinkEnricher(link_repo(conn), _make_fetcher(), SystemClock())
         images: threading.Thread | None = None
         if not args.once:  # a one-shot batch is only about links
             images = threading.Thread(
@@ -330,17 +321,17 @@ def cmd_enrich(args: argparse.Namespace) -> int:
                 images.join(timeout=20)
     finally:
         signal.signal(signal.SIGTERM, previous)
-        conn.close()
+        close_database(conn)
     print(f"enriched {done} links")
     return 0
 
 
-async def _notify_test(settings: Settings, conn: sqlite3.Connection) -> int:
+async def _notify_test(settings: Settings, conn: Database) -> int:
     # Never connects the user session: a second connection on the collector's TG_SESSION can
     # raise AuthKeyDuplicatedError and stop the live collector. Status writes go to a throwaway
     # in-memory store so a diagnostic never changes what the Status page shows.
     clock = SystemClock()
-    holder = ChatHolder(settings.alert_chat_id, SqliteNotifierStateStore(conn).get_chat_id())
+    holder = ChatHolder(settings.alert_chat_id, notifier_state(conn).get_chat_id())
     state = MemoryNotifierStateStore()
     if holder.resolve(state) is None:
         print("falhou: sem chat (defina ALERT_CHAT_ID ou rode o coletor uma vez)")
@@ -380,12 +371,12 @@ def cmd_notify_test(_args: argparse.Namespace) -> int:
         print("NOTIFIER is not telegram; nothing to test", file=sys.stderr)
         return 2
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = connect(settings.db_path)
+    conn = open_database(settings)
     try:
-        apply_migrations(conn, MIGRATION_PACKAGES)
+        migrate(conn)
         return asyncio.run(_notify_test(settings, conn))
     finally:
-        conn.close()
+        close_database(conn)
 
 
 def _date(value: str) -> date:
