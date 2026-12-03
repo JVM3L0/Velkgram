@@ -7,9 +7,11 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Engine
 
 from velkgram.accounts.adapters.postgres.tables import metadata as accounts
+from velkgram.channels.adapters.postgres.tables import metadata as channels
 from velkgram.shared.adapters.postgres.tables import metadata as shared
+from velkgram.wishlist.adapters.postgres.tables import metadata as wishlist
 
-METADATAS = [shared, accounts]
+METADATAS = [shared, accounts, channels, wishlist]
 
 
 def _include_object(

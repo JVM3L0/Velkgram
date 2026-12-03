@@ -5,10 +5,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.repositories import InMemoryChannelRepository
 from velkgram.channels import Channel, ChannelRepository, ChannelStatus
+from velkgram.channels.adapters.postgres.repository import PostgresChannelRepository
 from velkgram.channels.adapters.sqlite.repository import SqliteChannelRepository
+from velkgram.shared.adapters.postgres.versions import read_versions as pg_read_versions
 from velkgram.shared.db import connect, read_versions
 from velkgram.shared.migrate import apply_migrations
 
@@ -22,11 +26,20 @@ class RepoHandle:
     conn: sqlite3.Connection | None = None
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[RepoHandle]:
     if request.param == "memory":
         fake = InMemoryChannelRepository()
         yield RepoHandle(fake, lambda: fake.version)
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+
+        def pg_version() -> int:
+            with engine.connect() as c:
+                return pg_read_versions(c).get("channels", 0)
+
+        yield RepoHandle(PostgresChannelRepository(engine), pg_version)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.channels"])
@@ -136,3 +149,33 @@ def test_failed_write_does_not_bump_version(tmp_path: Path) -> None:
     assert len(repo.list_all()) == 1  # insert rolled back with the failed bump
     assert not conn.in_transaction
     conn.close()
+
+
+def test_postgres_big_telegram_ids_round_trip(pg_engine: Engine) -> None:
+    repo = PostgresChannelRepository(pg_engine)
+    big = -1002345678901
+    stored = repo.add(replace(_channel(), telegram_id=big))
+    assert repo.get(stored.id or 0) == stored
+    assert stored.telegram_id == big
+
+
+def test_postgres_duplicate_ref_is_rejected_without_a_version_bump(pg_engine: Engine) -> None:
+    repo = PostgresChannelRepository(pg_engine)
+    repo.add(_channel())
+    with pytest.raises(IntegrityError):
+        repo.add(_channel())
+    assert len(repo.list_all()) == 1
+    with pg_engine.connect() as conn:
+        assert pg_read_versions(conn)["channels"] == 1
+
+
+def test_postgres_failed_write_does_not_bump_version(pg_engine: Engine) -> None:
+    repo = PostgresChannelRepository(pg_engine)
+    repo.add(_channel())
+    with pg_engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE state_versions ADD CONSTRAINT neg CHECK (version < 0)  NOT VALID")
+        )
+    with pytest.raises(IntegrityError):
+        repo.add(_channel("@second"))
+    assert len(repo.list_all()) == 1  # insert rolled back with the failed bump

@@ -4,11 +4,15 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.repositories import InMemoryWishRepository
+from velkgram.shared.adapters.postgres.versions import read_versions as pg_read_versions
 from velkgram.shared.db import connect, read_versions
 from velkgram.shared.migrate import apply_migrations
 from velkgram.wishlist import Wish, WishRepository
+from velkgram.wishlist.adapters.postgres.repository import PostgresWishRepository
 from velkgram.wishlist.adapters.sqlite.repository import SqliteWishRepository
 
 
@@ -19,11 +23,20 @@ class RepoHandle:
     conn: sqlite3.Connection | None = None
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[RepoHandle]:
     if request.param == "memory":
         fake = InMemoryWishRepository()
         yield RepoHandle(fake, lambda: fake.version)
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+
+        def pg_version() -> int:
+            with engine.connect() as c:
+                return pg_read_versions(c).get("wishlist", 0)
+
+        yield RepoHandle(PostgresWishRepository(engine), pg_version)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.wishlist"])
@@ -115,3 +128,15 @@ def test_update_never_moves_a_wish_to_another_user(handle: RepoHandle) -> None:
     handle.repo.update(replace(stored, name="renamed", user_id=3))
     kept = handle.repo.get(stored.id or 0)
     assert kept is not None and (kept.name, kept.user_id) == ("renamed", 2)
+
+
+def test_postgres_failed_write_does_not_bump_version(pg_engine: Engine) -> None:
+    repo = PostgresWishRepository(pg_engine)
+    repo.add(_wish())
+    with pg_engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE state_versions ADD CONSTRAINT neg CHECK (version < 0)  NOT VALID")
+        )
+    with pytest.raises(IntegrityError):
+        repo.add(_wish("second"))
+    assert len(repo.list_all()) == 1  # insert rolled back with the failed bump
