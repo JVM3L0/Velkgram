@@ -8,6 +8,8 @@
 
 **Tech Stack:** Python 3.13, SQLAlchemy 2.x Core, psycopg 3 (sync), Alembic, Postgres 16+, pytest, GitHub Actions service container.
 
+**Status:** Tasks 1-11 done (2026-12-03); Task 12 waits for the production cutover. Deviations: one Alembic revision per module group (0001-0008, search in 0008), `pg_transaction` instead of `transaction`, no `alembic.ini`, the backup destination defaulted to S3-compatible (see the spec), and the wish-name and alert-dedup concurrency tests were dropped because neither has a uniqueness rule today.
+
 **Spec:** `docs/superpowers/specs/2026-12-03-velkgram-postgres-migration-design.md`. Its decisions and translation table are binding; if a task contradicts them, stop and report.
 
 ## Decisions
