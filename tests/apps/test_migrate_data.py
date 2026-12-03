@@ -148,6 +148,11 @@ def test_copy_moves_every_table_and_verifies_it(sqlite_db: Path, pg_engine: Engi
     assert _scalar(pg_engine, "SELECT version FROM state_versions WHERE name = 'wishlist'") == 7
 
 
+def test_the_copy_leaves_fresh_planner_statistics(sqlite_db: Path, pg_engine: Engine) -> None:
+    migrate_data(sqlite_db, pg_engine)
+    assert _scalar(pg_engine, "SELECT reltuples FROM pg_class WHERE relname = 'offers'") == 3
+
+
 def test_values_are_converted(sqlite_db: Path, pg_engine: Engine) -> None:
     migrate_data(sqlite_db, pg_engine)
     assert _scalar(pg_engine, "SELECT telegram_chat_id FROM users WHERE id = 2") == BIG_CH

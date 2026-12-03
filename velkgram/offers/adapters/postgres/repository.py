@@ -245,6 +245,16 @@ class PostgresOfferRepository:
             row = conn.execute(stmt).first()
         return to_offer(row) if row is not None else None
 
+    def get_many(self, keys: Sequence[tuple[int, int]]) -> list[Offer]:
+        """The stored offers among `keys` (channel_id, message_id), in one statement."""
+        if not keys:
+            return []
+        stmt = select(*OFFER_COLUMNS).where(
+            tuple_(offers.c.channel_id, offers.c.message_id).in_(set(keys))
+        )
+        with self._engine.connect() as conn:
+            return [to_offer(r) for r in conn.execute(stmt)]
+
     def mark_deleted(self, channel_id: int, message_ids: Sequence[int], at: datetime) -> None:
         if not message_ids:
             return

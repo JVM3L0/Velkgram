@@ -449,13 +449,45 @@ class PostgresOfferQueries:
         Candidates share a rare model code with the base; the title vetoes (brand, capacity, size,
         kit, variant code) then drop what is provably another product.
         """
-        found = {(o.channel_id, o.message_id): o for o in self._by_model_code(base, since)}
-        for o in self._by_store_product(base, since):
-            found.setdefault((o.channel_id, o.message_id), o)
-        own = self._as_store_price(base)
-        if own is not None and (since is None or base.posted_at >= since):
-            found.setdefault((base.channel_id, base.message_id), own)
-        return sorted(found.values(), key=lambda o: (o.posted_at, o.channel_id, o.message_id))
+        return self._linked_many([base], since)[(base.channel_id, base.message_id)]
+
+    def _linked_many(
+        self, bases: Sequence[Offer], since: datetime | None
+    ) -> dict[tuple[int, int], list[StorePrice]]:
+        """`_linked` for many offers in four statements, whatever their number.
+
+        One statement per offer made a page of cards cost 80+ round trips, which a database
+        one network hop away turns into hundreds of milliseconds.
+        """
+        sigs = {(b.channel_id, b.message_id): signature(b.title) for b in bases}
+        frequency = self._code_frequencies(sorted({c for s in sigs.values() for c in s.codes}))
+        rare = {
+            key: [c for c in sorted(sig.codes) if 0 < frequency.get(c, 0) <= RARE_MAX_OFFERS]
+            for key, sig in sigs.items()
+        }
+        by_code = self._offers_by_code(sorted({c for codes in rare.values() for c in codes}), since)
+        by_link = self._offers_by_link(sorted({b.main_link for b in bases if b.main_link}), since)
+        out: dict[tuple[int, int], list[StorePrice]] = {}
+        for base in bases:
+            key = (base.channel_id, base.message_id)
+            sig = sigs[key]
+            found: dict[tuple[int, int], StorePrice] = {}
+            for code in rare[key]:
+                for o in by_code.get(code, ()):
+                    other = signature(o.title)
+                    if compatible(sig, other) and specific_codes(
+                        sig, other, frequency, RARE_MAX_OFFERS
+                    ):
+                        found.setdefault((o.channel_id, o.message_id), o)
+            for o in by_link.get(base.main_link or "", ()):
+                found.setdefault((o.channel_id, o.message_id), o)
+            own = self._as_store_price(base)
+            if own is not None and (since is None or base.posted_at >= since):
+                found.setdefault(key, own)
+            out[key] = sorted(
+                found.values(), key=lambda o: (o.posted_at, o.channel_id, o.message_id)
+            )
+        return out
 
     @staticmethod
     def _as_store_price(o: Offer) -> StorePrice | None:
@@ -465,69 +497,76 @@ class PostgresOfferQueries:
             o.store, o.price_cents, o.posted_at, o.channel_id, o.message_id, o.title, o.main_link
         )
 
-    def _by_store_product(self, base: Offer, since: datetime | None) -> list[StorePrice]:
+    def _offers_by_link(
+        self, urls: Sequence[str], since: datetime | None
+    ) -> dict[str, list[StorePrice]]:
         """Offers whose link the enricher resolved to the same product id in the same store."""
-        if base.main_link is None:
-            return []
+        if not urls:
+            return {}
         window = "AND o.posted_at >= :since " if since is not None else ""
-        sql = (
-            f"SELECT DISTINCT {_OFFER_PRICE_COLUMNS} FROM product_links me "
+        stmt = text(
+            f"SELECT DISTINCT me.url AS src, {_OFFER_PRICE_COLUMNS} FROM product_links me "
             "JOIN product_links p ON p.store = me.store AND p.product_id = me.product_id "
             "AND p.kind = 'product' "
             "JOIN offers o ON o.main_link = p.url "
-            "WHERE me.url = :url AND me.kind = 'product' AND me.product_id IS NOT NULL "
+            "WHERE me.url IN :urls AND me.kind = 'product' AND me.product_id IS NOT NULL "
             "AND o.kind = 'product' AND NOT o.deleted AND o.price_cents IS NOT NULL "
             f"AND o.store IS NOT NULL AND o.origin_message_id IS NULL {window}"
-        )
-        params: dict[str, object] = {"url": base.main_link}
+        ).bindparams(bindparam("urls", expanding=True))
+        params: dict[str, object] = {"urls": list(urls)}
         if since is not None:
             params["since"] = since
-        return [_row_price(r) for r in self._rows(sql, params)]
+        grouped: dict[str, list[StorePrice]] = {}
+        with self._engine.connect() as conn:
+            for r in conn.execute(stmt, params):
+                grouped.setdefault(str(r.src), []).append(_row_price(r))
+        return grouped
 
-    def _by_model_code(self, base: Offer, since: datetime | None) -> list[StorePrice]:
-        sig = signature(base.title)
-        codes = sorted(sig.codes)
-        frequency = self._code_frequencies(codes)
-        rare = [c for c in codes if 0 < frequency.get(c, 0) <= RARE_MAX_OFFERS]
-        if not rare:
-            return []
+    def _offers_by_code(
+        self, codes: Sequence[str], since: datetime | None
+    ) -> dict[str, list[StorePrice]]:
+        """Offers carrying each of `codes`, keyed by code."""
+        if not codes:
+            return {}
         window = "AND o.posted_at >= :since " if since is not None else ""
         stmt = text(
-            f"SELECT DISTINCT {_OFFER_PRICE_COLUMNS} FROM offer_codes c "
+            f"SELECT DISTINCT c.code AS code, {_OFFER_PRICE_COLUMNS} FROM offer_codes c "
             "JOIN offers o ON o.channel_id = c.channel_id AND o.message_id = c.message_id "
             "WHERE c.code IN :codes AND o.kind = 'product' AND NOT o.deleted "
             "AND o.price_cents IS NOT NULL AND o.store IS NOT NULL "
             f"AND o.origin_message_id IS NULL {window}"
-            "ORDER BY o.posted_at, o.channel_id, o.message_id"
         ).bindparams(bindparam("codes", expanding=True))
-        params: dict[str, object] = {"codes": rare}
+        params: dict[str, object] = {"codes": list(codes)}
         if since is not None:
             params["since"] = since
+        grouped: dict[str, list[StorePrice]] = {}
         with self._engine.connect() as conn:
-            rows = list(conn.execute(stmt, params))
-        found: list[StorePrice] = []
-        for r in rows:
-            other = signature(str(r.title))
-            if compatible(sig, other) and specific_codes(sig, other, frequency, RARE_MAX_OFFERS):
-                found.append(_row_price(r))
-        return found
+            for r in conn.execute(stmt, params):
+                grouped.setdefault(str(r.code), []).append(_row_price(r))
+        return grouped
 
     def peers(
         self, keys: Sequence[tuple[int, int]], now: datetime
     ) -> dict[tuple[int, int], tuple[StorePrice, ...]]:
         since = now - timedelta(days=PEER_DAYS)
+        bases = {
+            (o.channel_id, o.message_id): o
+            for o in self._repo.get_many(keys)
+            if o.kind is OfferKind.product and o.store is not None
+        }
+        linked = self._linked_many(list(bases.values()), since)
         out: dict[tuple[int, int], tuple[StorePrice, ...]] = {}
-        for channel_id, message_id in keys:
-            base = self._repo.get(channel_id, message_id)
-            if base is None or base.kind is not OfferKind.product or base.store is None:
+        for key in keys:
+            base = bases.get(key)
+            if base is None:
                 continue
             latest: dict[str, StorePrice] = {}
-            for offer in self._linked(base, since):  # oldest first: a newer price replaces
+            for offer in linked[key]:  # oldest first: a newer price replaces
                 if offer.store != base.store:
                     latest[offer.store] = offer
             if latest:
                 ranked = sorted(latest.values(), key=lambda o: (o.price_cents, o.store))
-                out[(channel_id, message_id)] = tuple(ranked[:PEERS_SHOWN])
+                out[key] = tuple(ranked[:PEERS_SHOWN])
         return out
 
     def same_product(self, channel_id: int, message_id: int) -> SameProduct | None:

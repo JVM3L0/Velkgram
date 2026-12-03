@@ -449,3 +449,26 @@ def test_card_falls_back_to_the_telegram_post_image(conn: Db) -> None:
     assert cards[3].image_url == "https://cdn1.telesco.pe/file/3.jpg"  # before the ASIN image
     assert cards[4].image_url == "https://cdn1.telesco.pe/file/4.jpg"  # offers with no link too
     assert cards[5].image_url is None  # no stored image for that post
+
+
+def test_peers_for_a_page_of_cards_cost_a_fixed_number_of_statements(conn: Db) -> None:
+    """One statement per card would turn a page into hundreds of round trips on a remote DB."""
+    if conn.engine is None:
+        pytest.skip("counts Postgres statements")
+    from sqlalchemy import event
+
+    put(
+        conn,
+        *(
+            offer(i, title=f"Monitor LG 27GP{i}0 144Hz", store=("amazon", "kabum")[i % 2])
+            for i in range(1, 31)
+        ),
+    )
+    statements: list[str] = []
+
+    @event.listens_for(conn.engine, "before_cursor_execute")
+    def count(_c, _cur, statement, *_a):  # type: ignore[no-untyped-def]
+        statements.append(statement)
+
+    conn.queries().peers([(1, i) for i in range(1, 31)], NOW)
+    assert len(statements) <= 4

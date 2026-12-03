@@ -384,6 +384,10 @@ def migrate_data(
             for spec in PLAN:
                 if spec.identity:
                     _reset_sequence(conn, spec.table.name)
+        # A bulk load leaves the planner without statistics, and autovacuum may take a while to
+        # collect them: until then it can pick a bad plan. Do it now, outside the transaction.
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("ANALYZE"))
         return Report(reports, notes)
     finally:
         source.close()
