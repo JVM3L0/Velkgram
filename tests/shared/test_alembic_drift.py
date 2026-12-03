@@ -8,10 +8,11 @@ from sqlalchemy import Engine
 
 from velkgram.accounts.adapters.postgres.tables import metadata as accounts
 from velkgram.channels.adapters.postgres.tables import metadata as channels
+from velkgram.ingestion.adapters.postgres.tables import metadata as ingestion
 from velkgram.shared.adapters.postgres.tables import metadata as shared
 from velkgram.wishlist.adapters.postgres.tables import metadata as wishlist
 
-METADATAS = [shared, accounts, channels, wishlist]
+METADATAS = [shared, accounts, channels, wishlist, ingestion]
 
 
 def _include_object(

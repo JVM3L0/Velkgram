@@ -5,10 +5,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine, text
 
 from tests.fakes.clock import FakeClock
 from tests.fakes.repositories import InMemoryMessageRepository
 from velkgram.ingestion import Heartbeat, MessageRepository
+from velkgram.ingestion.adapters.postgres.repository import PostgresMessageRepository
 from velkgram.ingestion.adapters.sqlite.repository import SqliteMessageRepository
 from velkgram.shared.db import connect, read_versions
 from velkgram.shared.events import MessageData
@@ -23,10 +25,14 @@ class RepoHandle:
     conn: sqlite3.Connection | None = None
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[RepoHandle]:
     if request.param == "memory":
         yield RepoHandle(InMemoryMessageRepository())
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield RepoHandle(PostgresMessageRepository(engine, FakeClock(T0)))
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.ingestion"])
@@ -193,3 +199,71 @@ def test_purge_deletes_versions_by_message_date(tmp_path: Path) -> None:
     rows = conn.execute("SELECT channel_id, message_id FROM message_versions").fetchall()
     assert [(r[0], r[1]) for r in rows] == [(100, 2)]
     conn.close()
+
+
+def test_postgres_ids_above_32_bits_round_trip(pg_engine: Engine) -> None:
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+    m = _msg(2**40 + 7, -1002345678901, fwd_from_channel_id=-1009876543210, grouped_id=2**50)
+    assert repo.add(m) is True
+    assert repo.get(m.channel_id, m.message_id) == m
+    repo.set_cursor(m.channel_id, m.message_id)
+    assert repo.get_cursor(m.channel_id) == m.message_id
+
+
+def test_postgres_message_writes_do_not_bump_state_versions(pg_engine: Engine) -> None:
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+
+    def versions() -> list[tuple[str, int]]:
+        with pg_engine.connect() as conn:
+            rows = conn.execute(text("SELECT name, version FROM state_versions ORDER BY name"))
+            return [(r[0], r[1]) for r in rows]
+
+    before = versions()
+    repo.add(_msg(1))
+    repo.add_version(_msg(1), T0, False)
+    repo.mark_deleted(100, [1], T0)
+    repo.mark_processed(100, 1, T0)
+    repo.set_cursor(100, 1)
+    assert versions() == before
+
+
+def test_postgres_cursor_updated_at_uses_clock(pg_engine: Engine) -> None:
+    clock = FakeClock(datetime(2030, 1, 2, 3, 4, 5, tzinfo=UTC))
+    PostgresMessageRepository(pg_engine, clock).set_cursor(100, 1)
+    with pg_engine.connect() as conn:
+        got = conn.execute(text("SELECT updated_at FROM ingestion_cursors")).scalar_one()
+    assert got == datetime(2030, 1, 2, 3, 4, 5, tzinfo=UTC)
+
+
+def test_postgres_purge_deletes_versions_by_message_date(pg_engine: Engine) -> None:
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+    old = _msg(1, date=T0 - timedelta(days=100))
+    new = _msg(2)
+    repo.add(old)
+    repo.add(new)
+    repo.add_version(old, T0 - timedelta(days=99), False)
+    repo.add_version(old, T0, False)  # late edit, after the cutoff
+    repo.add_version(new, T0, False)
+    repo.purge_text_before(T0 - timedelta(days=90))
+    with pg_engine.connect() as conn:
+        rows = conn.execute(text("SELECT channel_id, message_id FROM message_versions")).all()
+    assert [(r[0], r[1]) for r in rows] == [(100, 2)]
+
+
+def test_postgres_concurrent_add_gets_one_winner(pg_engine: Engine) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: repo.add(_msg(1)), range(8)))
+    assert results.count(True) == 1
+
+
+def test_postgres_concurrent_add_version_never_repeats_a_version(pg_engine: Engine) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    repo = PostgresMessageRepository(pg_engine, FakeClock(T0))
+    repo.add(_msg(1))
+    with ThreadPoolExecutor(8) as pool:
+        versions = list(pool.map(lambda _: repo.add_version(_msg(1), T0, False), range(8)))
+    assert sorted(versions) == list(range(1, 9))
