@@ -2,9 +2,10 @@
 
 from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from tests.offers.adapters._queries_helpers import T0, add_link, match, offer, put
 from tests.offers.adapters.conftest import Db
@@ -455,20 +456,35 @@ def test_peers_for_a_page_of_cards_cost_a_fixed_number_of_statements(conn: Db) -
     """One statement per card would turn a page into hundreds of round trips on a remote DB."""
     if conn.engine is None:
         pytest.skip("counts Postgres statements")
-    from sqlalchemy import event
-
+    engine = conn.engine
     put(
         conn,
         *(
-            offer(i, title=f"Monitor LG 27GP{i}0 144Hz", store=("amazon", "kabum")[i % 2])
+            offer(
+                i,
+                title=("Monitor AOC U34G4C 34 144Hz", "Monitor Asus VG27AQME5F 27 165Hz")[i % 2],
+                store=("amazon", "kabum", "magalu")[i % 3],
+                price=140000 + i,
+                at=NOW - timedelta(hours=i),
+            )
             for i in range(1, 31)
         ),
     )
+    keys = [(1, i) for i in range(1, 31)]
     statements: list[str] = []
 
-    @event.listens_for(conn.engine, "before_cursor_execute")
-    def count(_c, _cur, statement, *_a):  # type: ignore[no-untyped-def]
+    def count(_conn: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
         statements.append(statement)
 
-    conn.queries().peers([(1, i) for i in range(1, 31)], NOW)
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        batch = conn.queries().peers(keys, NOW)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
     assert len(statements) <= 4
+    # the batch answers each card as a lone call would: no candidates leak between cards
+    for key in keys:
+        alone = conn.queries().peers([key], NOW)
+        assert batch.get(key) == alone.get(key)
+    assert batch[(1, 1)], "card 1 sees offers of the other stores"
+    assert all(p.store != "kabum" for p in batch[(1, 1)])  # card 1 is a kabum offer

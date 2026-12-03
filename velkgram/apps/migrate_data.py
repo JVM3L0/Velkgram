@@ -6,6 +6,7 @@ needs `--force-truncate`, which empties the target tables first.
 """
 
 import json
+import logging
 import sqlite3
 import zlib
 from collections.abc import Callable, Iterator, Sequence
@@ -42,6 +43,8 @@ from velkgram.offers.adapters.postgres.tables import (
 )
 from velkgram.shared.adapters.postgres.tables import state_versions
 from velkgram.wishlist.adapters.postgres.tables import wishes
+
+log = logging.getLogger(__name__)
 
 BATCH = 2000
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -386,8 +389,11 @@ def migrate_data(
                     _reset_sequence(conn, spec.table.name)
         # A bulk load leaves the planner without statistics, and autovacuum may take a while to
         # collect them: until then it can pick a bad plan. Do it now, outside the transaction.
-        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            conn.execute(text("ANALYZE"))
+        try:
+            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                conn.execute(text("ANALYZE"))
+        except Exception:  # the copy is committed and verified; statistics only help speed
+            log.warning("analyze_after_copy_failed")
         return Report(reports, notes)
     finally:
         source.close()

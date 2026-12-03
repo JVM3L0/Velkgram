@@ -8,6 +8,7 @@ builder chain. Every statement lives here, inside the adapter.
 import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import Engine, Row, bindparam, select, text
 
@@ -467,6 +468,7 @@ class PostgresOfferQueries:
         }
         by_code = self._offers_by_code(sorted({c for codes in rare.values() for c in codes}), since)
         by_link = self._offers_by_link(sorted({b.main_link for b in bases if b.main_link}), since)
+        candidate_sigs: dict[str, Any] = {}  # the same candidate meets many bases: parse once
         out: dict[tuple[int, int], list[StorePrice]] = {}
         for base in bases:
             key = (base.channel_id, base.message_id)
@@ -474,7 +476,9 @@ class PostgresOfferQueries:
             found: dict[tuple[int, int], StorePrice] = {}
             for code in rare[key]:
                 for o in by_code.get(code, ()):
-                    other = signature(o.title)
+                    other = candidate_sigs.get(o.title)
+                    if other is None:
+                        other = candidate_sigs[o.title] = signature(o.title)
                     if compatible(sig, other) and specific_codes(
                         sig, other, frequency, RARE_MAX_OFFERS
                     ):
