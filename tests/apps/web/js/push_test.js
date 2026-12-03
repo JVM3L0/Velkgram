@@ -102,7 +102,7 @@ function pushEvent(data) {
   // ---- page script: the pure rules ---------------------------------------------------------
 
   delete global.self;
-  const { pushUiState, urlBase64ToUint8Array, sameKey, enableDevice, healDevice, healedKey } = require(path.join(STATIC, "push.js"));
+  const { pushUiState, urlBase64ToUint8Array, sameKey, enableDevice, healDevice, healedKey, enabledKey } = require(path.join(STATIC, "push.js"));
   const state = (over) => pushUiState({ supported: true, permission: "default", subscribed: false, dismissed: false, ...over });
 
   await test("banner shows for a supported, undecided, undismissed device", () => {
@@ -233,6 +233,22 @@ function pushEvent(data) {
     assert.equal(post.calls.length, 0);
   });
 
+  await test("heal recreates a subscription the browser dropped when asked to", async () => {
+    const reg = makeReg(null);
+    const post = makePost({});
+    assert.equal(await healDevice({ reg, key: KEY, post, recreate: true }), "recreated");
+    assert.equal(reg.subscribed, 1);
+    assert.ok(sameKey(reg.current, KEY));
+    assert.deepEqual(post.calls.map((c) => c.url), ["/push/subscribe"]);
+  });
+
+  await test("a failed recreate leaves no orphan subscription behind", async () => {
+    const reg = makeReg(null);
+    const post = makePost({ "/push/subscribe": { status: 500, ok: false } });
+    await assert.rejects(healDevice({ reg, key: KEY, post, recreate: true }));
+    assert.equal(reg.current.unsubscribed, true);
+  });
+
   await test("heal resubscribes when the server key changed (VAPID rotated)", async () => {
     const old = makeSub(OTHER_KEY);
     const reg = makeReg(old);
@@ -266,6 +282,12 @@ function pushEvent(data) {
     const post = makePost({ "/push/status": { status: 303, ok: false } });
     assert.equal(await healDevice({ reg, key: KEY, post }), "error");
     assert.deepEqual(post.calls.map((c) => c.url), ["/push/status"]);
+  });
+
+  await test("the enabled marker is kept per user so one login never re-enables another's device", () => {
+    assert.equal(enabledKey("7"), "push-enabled:7");
+    assert.notEqual(enabledKey("7"), enabledKey("8"));
+    assert.equal(enabledKey(undefined), "push-enabled:");
   });
 
   await test("the heal flag is kept per user so another login on the device is checked", () => {

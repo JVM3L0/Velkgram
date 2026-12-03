@@ -34,6 +34,10 @@
   // One flag per login: on a shared device the next user's subscription is checked too.
   const healedKey = (userId) => `push-healed:${userId || ""}`;
 
+  // Set while this user has a working subscription on this device. Only then may heal() make a
+  // new one on its own: a device that never enabled push, or was turned off, stays untouched.
+  const enabledKey = (userId) => `push-enabled:${userId || ""}`;
+
   // A subscription made with another VAPID key can never receive our pushes.
   function sameKey(subscription, key) {
     const have = subscription.options && subscription.options.applicationServerKey;
@@ -71,11 +75,16 @@
     return "ok";
   }
 
-  // Tell the server about a subscription the device already has, and replace one made with
-  // an old server key. Returns what it did, for the caller and for tests.
-  async function healDevice({ reg, key, post }) {
+  // Tell the server about a subscription the device already has, replace one made with an old
+  // server key, and (with `recreate`) make a new one when the browser dropped it on its own:
+  // with the permission already granted that needs no prompt. Returns what it did.
+  async function healDevice({ reg, key, post, recreate = false }) {
     const subscription = await reg.pushManager.getSubscription();
-    if (!subscription) return "none";
+    if (!subscription) {
+      if (!recreate) return "none";
+      await subscribeDevice({ reg, key, post });
+      return "recreated";
+    }
     if (!sameKey(subscription, key)) {
       await subscribeDevice({ reg, key, post });
       return "resubscribed";
@@ -92,6 +101,7 @@
       pushUiState,
       urlBase64ToUint8Array,
       healedKey,
+      enabledKey,
       sameKey,
       enableDevice,
       healDevice,
@@ -136,19 +146,24 @@
     return urlBase64ToUint8Array((await response.json()).key);
   }
 
-  const enable = () =>
-    enableDevice({
+  const enable = async () => {
+    const result = await enableDevice({
       requestPermission: () => Notification.requestPermission(),
       getRegistration: registration,
       getKey: serverKey,
       post,
     });
+    if (result === "ok") store(localStorage, enabledKey(userId), "1");
+    return result;
+  };
 
   async function disable() {
     const subscription = await currentSubscription();
-    if (!subscription) return;
-    await post("/push/unsubscribe", { endpoint: subscription.endpoint });
-    await subscription.unsubscribe();
+    if (subscription) {
+      await post("/push/unsubscribe", { endpoint: subscription.endpoint });
+      await subscription.unsubscribe();
+    }
+    store(localStorage, enabledKey(userId), "0"); // keeps heal() from turning it back on
   }
 
   async function snapshot() {
@@ -188,7 +203,8 @@
     message("");
     try {
       if ((await action()) === "permission") message(TEXT.notGranted);
-    } catch (_err) {
+    } catch (err) {
+      console.error("push:", err); // the cause (e.g. a push service error) stays visible in DevTools
       message(TEXT.failed);
     } finally {
       button.disabled = false;
@@ -226,8 +242,16 @@
     if (!supported || Notification.permission !== "granted") return;
     const flag = healedKey(userId);
     if (stored(sessionStorage, flag) === "1") return;
-    const result = await healDevice({ reg: await registration(), key: await serverKey(), post });
-    if (result !== "error") store(sessionStorage, flag, "1");
+    const recreate = stored(localStorage, enabledKey(userId)) === "1";
+    try {
+      const result = await healDevice({ reg: await registration(), key: await serverKey(), post, recreate });
+      if (result === "error") return;
+      // A subscription that works marks the device, so a later drop by the browser is repaired.
+      if (result !== "none") store(localStorage, enabledKey(userId), "1");
+    } catch (err) {
+      console.error("push:", err); // once per tab session: no retry storm against the server
+    }
+    store(sessionStorage, flag, "1");
   }
 
   if (supported) registration().catch(() => undefined);
