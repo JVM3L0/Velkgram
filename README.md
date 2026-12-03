@@ -222,6 +222,13 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 uv run ty check   # informational only
 ```
 
+Postgres tests need a server and `DATABASE_URL_TEST`; without it they are skipped. Each pytest worker builds its own migrated template database and a fresh copy per test:
+
+```bash
+podman run -d --name velkgram-pg-test -e POSTGRES_PASSWORD=test -p 54329:5432 docker.io/library/postgres:16
+export DATABASE_URL_TEST=postgresql://postgres:test@localhost:54329/postgres   # fish: set -x DATABASE_URL_TEST ...
+```
+
 The architecture is a modular monolith with hexagonal modules (`channels`, `wishlist`, `ingestion`, `alerting`, `offers`, `reporting`, plus `shared` and `apps`). Module boundaries are enforced by `import-linter`, and the domain code is pure Python. The rules for contributors, human or agent, live in `.claude/skills/velkgram-*` and [CLAUDE.md](CLAUDE.md).
 
 ## Status

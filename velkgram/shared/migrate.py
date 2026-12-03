@@ -1,8 +1,13 @@
-"""Per-package SQL migrations tracked in `schema_migrations`."""
+"""Schema migrations: per-package SQL files for SQLite (until the cutover) and Alembic."""
 
 import sqlite3
 from collections.abc import Sequence
 from importlib.resources import files
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine
 
 
 def _quote(value: str) -> str:
@@ -47,3 +52,14 @@ def apply_migrations(conn: sqlite3.Connection, packages: Sequence[str]) -> list[
                 raise
             applied.append(f"{package}/{entry.name}")
     return applied
+
+
+ALEMBIC_DIR = Path(__file__).parent / "alembic"
+
+
+def upgrade_head(engine: Engine) -> None:
+    """Bring the Postgres schema to the latest Alembic revision (one linear history)."""
+    config = Config()
+    config.set_main_option("script_location", str(ALEMBIC_DIR))
+    config.attributes["engine"] = engine
+    command.upgrade(config, "head")
