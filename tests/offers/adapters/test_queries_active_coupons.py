@@ -1,17 +1,10 @@
-import sqlite3
-from collections.abc import Iterator
 from datetime import timedelta
-from pathlib import Path
-
-import pytest
 
 from tests.offers.adapters._queries_helpers import T0, offer, put
-from velkgram.apps.cli import MIGRATION_PACKAGES
+from tests.offers.adapters.conftest import Db
 from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
 from velkgram.offers.domain.models import CouponTier, Offer, OfferKind
 from velkgram.offers.ports.queries import ActiveCouponView
-from velkgram.shared.db import connect
-from velkgram.shared.migrate import apply_migrations
 
 NOW = T0 + timedelta(days=3)
 SINCE = NOW - timedelta(hours=24)
@@ -21,14 +14,6 @@ ML_TIERS = (
     CouponTier("R$ 30 OFF", 15000, None, ("ML30",)),
     CouponTier("R$ 90 OFF", 50000, None, ("ML90",)),
 )
-
-
-@pytest.fixture
-def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    c = connect(tmp_path / "t.db")
-    apply_migrations(c, MIGRATION_PACKAGES)
-    yield c
-    c.close()
 
 
 def coupon(mid: int, age_h: float = 1, **kw: object) -> Offer:
@@ -45,19 +30,19 @@ def coupon(mid: int, age_h: float = 1, **kw: object) -> Offer:
 
 
 def _active(
-    conn: sqlite3.Connection,
+    conn: Db,
     price: int | None = None,
     exclude: tuple[int, int] | None = None,
     limit: int = 3,
 ) -> list[ActiveCouponView]:
-    return SqliteOfferQueries(conn).active_coupons("shopee", SINCE, price, exclude, limit)
+    return conn.queries().active_coupons("shopee", SINCE, price, exclude, limit)
 
 
 def _ids(views: list[ActiveCouponView]) -> list[int]:
     return [v.message_id for v in views]
 
 
-def test_newest_first_and_window_store_kind_filters(conn: sqlite3.Connection) -> None:
+def test_newest_first_and_window_store_kind_filters(conn: Db) -> None:
     put(
         conn,
         coupon(1, 5),
@@ -69,7 +54,7 @@ def test_newest_first_and_window_store_kind_filters(conn: sqlite3.Connection) ->
     assert _ids(_active(conn)) == [2, 1]
 
 
-def test_since_boundary_is_inclusive(conn: sqlite3.Connection) -> None:
+def test_since_boundary_is_inclusive(conn: Db) -> None:
     put(
         conn,
         coupon(1, 24),  # exactly at `since`
@@ -78,7 +63,7 @@ def test_since_boundary_is_inclusive(conn: sqlite3.Connection) -> None:
     assert _ids(_active(conn)) == [1]
 
 
-def test_codeless_sold_out_and_deleted_coupons_are_dropped(conn: sqlite3.Connection) -> None:
+def test_codeless_sold_out_and_deleted_coupons_are_dropped(conn: Db) -> None:
     put(
         conn,
         coupon(1, 1, coupon=()),
@@ -89,12 +74,12 @@ def test_codeless_sold_out_and_deleted_coupons_are_dropped(conn: sqlite3.Connect
     assert _ids(_active(conn)) == [4]
 
 
-def test_exclude_drops_the_given_coupon(conn: sqlite3.Connection) -> None:
+def test_exclude_drops_the_given_coupon(conn: Db) -> None:
     put(conn, coupon(1, 1), coupon(2, 2))
     assert _ids(_active(conn, exclude=(1, 1))) == [2]
 
 
-def test_without_a_price_the_view_uses_coupon_level_values(conn: sqlite3.Connection) -> None:
+def test_without_a_price_the_view_uses_coupon_level_values(conn: Db) -> None:
     put(conn, coupon(1, 1, coupon=("A", "B")))
     [view] = _active(conn)
     assert view == ActiveCouponView(
@@ -107,13 +92,13 @@ def test_without_a_price_the_view_uses_coupon_level_values(conn: sqlite3.Connect
     )
 
 
-def test_price_filter_keeps_only_coupons_the_price_reaches(conn: sqlite3.Connection) -> None:
+def test_price_filter_keeps_only_coupons_the_price_reaches(conn: Db) -> None:
     put(conn, coupon(1, 1), coupon(2, 2, coupon_tiers=(CouponTier("R$ 5 OFF", 9000),)))
     assert _ids(_active(conn, price=5000)) == [1]
     assert _ids(_active(conn, price=9000)) == [1, 2]
 
 
-def test_mercado_livre_tier_is_chosen_for_the_price(conn: sqlite3.Connection) -> None:
+def test_mercado_livre_tier_is_chosen_for_the_price(conn: Db) -> None:
     put(conn, coupon(1, 1, store="shopee", coupon_tiers=ML_TIERS, coupon=("ML10",)))
     assert [(v.discount, v.min_cents, v.codes) for v in _active(conn, price=20000)] == [
         ("R$ 30 OFF", 15000, ("ML30",))
@@ -122,20 +107,20 @@ def test_mercado_livre_tier_is_chosen_for_the_price(conn: sqlite3.Connection) ->
     assert _active(conn, price=4000) == []
 
 
-def test_limit_applies_after_the_price_filter(conn: sqlite3.Connection) -> None:
+def test_limit_applies_after_the_price_filter(conn: Db) -> None:
     high = (CouponTier("R$ 50 OFF", 90000),)
     put(conn, *(coupon(i, i, coupon_tiers=high) for i in range(1, 5)), coupon(9, 10))
     assert _ids(_active(conn, price=5000, limit=1)) == [9]
     assert _ids(_active(conn, limit=3)) == [1, 2, 3]
 
 
-def test_query_plan_uses_the_store_kind_feed_index(conn: sqlite3.Connection) -> None:
+def test_query_plan_uses_the_store_kind_feed_index(conn: Db) -> None:
     sql = SqliteOfferQueries.ACTIVE_COUPONS_SQL
-    plan = conn.execute(f"EXPLAIN QUERY PLAN {sql}", ("shopee", "2026-01-01")).fetchall()
+    plan = conn.sqlite.execute(f"EXPLAIN QUERY PLAN {sql}", ("shopee", "2026-01-01")).fetchall()
     assert any("idx_offers_store_kind_feed" in str(r[3]) for r in plan)
 
 
-def test_view_carries_the_applicable_tiers_cap_only_with_a_price(conn: sqlite3.Connection) -> None:
+def test_view_carries_the_applicable_tiers_cap_only_with_a_price(conn: Db) -> None:
     tiers = (CouponTier("10% OFF", None, 4000, ("CAPPED",)),)
     put(conn, coupon(1, coupon_tiers=tiers))
     assert [v.cap_cents for v in _active(conn, 30000)] == [4000]

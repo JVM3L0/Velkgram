@@ -72,3 +72,21 @@ def pg_engine(pg_template: str) -> Iterator[Engine]:
         engine.dispose()
         _drop(admin, name)
         admin.dispose()
+
+
+@pytest.fixture(scope="module")
+def pg_engine_module(pg_template: str) -> Iterator[Engine]:
+    """A migrated database shared by one test module (volume tests build theirs once)."""
+    base = _base_url()
+    name = f"vg_{_worker()}_mod"
+    admin = _admin(base)
+    _drop(admin, name)
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}" TEMPLATE "{pg_template}"'))
+    engine = make_engine(_url_for(base, name), pool_size=5)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        _drop(admin, name)
+        admin.dispose()

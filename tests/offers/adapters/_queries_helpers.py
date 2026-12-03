@@ -1,7 +1,9 @@
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
-from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
+from sqlalchemy import text
+
+from tests.offers.adapters.conftest import Db
 from velkgram.offers.domain.models import CouponTier, MatchSource, Offer, OfferKind, OfferMatch
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
@@ -57,8 +59,13 @@ def offer(
     )
 
 
-def put(conn: sqlite3.Connection, *offers: Offer) -> None:
-    repo = SqliteOfferRepository(conn)
+def _db(conn: Db | sqlite3.Connection) -> Db:
+    """Web tests hold a raw SQLite connection; adapter tests hold a `Db` of either backend."""
+    return conn if isinstance(conn, Db) else Db("sqlite", sqlite_conn=conn)
+
+
+def put(conn: Db | sqlite3.Connection, *offers: Offer) -> None:
+    repo = _db(conn).repo()
     for o in offers:
         repo.upsert(o)
 
@@ -78,7 +85,7 @@ def match(
 
 
 def add_link(
-    conn: sqlite3.Connection,
+    conn: Db | sqlite3.Connection,
     url: str,
     *,
     store: str | None = "amazon",
@@ -88,9 +95,29 @@ def add_link(
     final_url: str | None = None,
 ) -> None:
     """Insert an enriched product_links row directly (the enricher is not under test here)."""
+    db = _db(conn)
+    if db.engine is not None:
+        with db.engine.begin() as c:
+            c.execute(
+                text(
+                    "INSERT INTO product_links (url, store, product_id, image_url, kind, "
+                    "final_url, status, created_at, offer_posted_at, host) VALUES "
+                    "(:url, :store, :pid, :img, :kind, :final, 'done', :t, :t, 'x.test')"
+                ),
+                {
+                    "url": url,
+                    "store": store,
+                    "pid": product_id,
+                    "img": image_url,
+                    "kind": kind,
+                    "final": final_url,
+                    "t": T0,
+                },
+            )
+        return
     stamp = T0.isoformat()
-    with conn:
-        conn.execute(
+    with db.sqlite:
+        db.sqlite.execute(
             "INSERT INTO product_links (url, store, product_id, image_url, kind, final_url, "
             "status, created_at, offer_posted_at, host) VALUES (?,?,?,?,?,?,'done',?,?,'x.test')",
             (url, store, product_id, image_url, kind, final_url, stamp, stamp),

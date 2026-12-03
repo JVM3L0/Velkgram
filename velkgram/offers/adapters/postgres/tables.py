@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Computed,
     DateTime,
     Identity,
     Index,
@@ -15,7 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 
 metadata = MetaData()
 
@@ -47,6 +48,16 @@ offers = Table(
     Column("redeem_link", Text),
     Column("cart_link", Text),
     Column("coupon_tiers", Text),  # JSON [[discount, min_cents, cap_cents, [codes]], ...]
+    # Full-text value of title + text (see revision 0008); NULL once the text is purged.
+    Column(
+        "search",
+        TSVECTOR,
+        Computed(
+            "CASE WHEN text IS NULL THEN NULL ELSE to_tsvector('vg_simple', "
+            "regexp_replace(title || ' ' || text, '(\\W|_)+', ' ', 'g')) END",
+            persisted=True,
+        ),
+    ),
     UniqueConstraint("channel_id", "message_id", name="offers_channel_id_message_id_key"),
 )
 Index("idx_offers_posted_at", offers.c.posted_at.desc())
@@ -79,6 +90,7 @@ Index(
     offers.c.message_id.desc(),
 )
 Index("idx_offers_main_link", offers.c.main_link)
+Index("idx_offers_search", offers.c.search, postgresql_using="gin")
 # Dominant-product counting joins offers by (channel_id, message_id) and reads these two columns.
 Index(
     "idx_offers_key_cover",

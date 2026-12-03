@@ -1,33 +1,17 @@
 """Same-product comparison and history across stores, over the stored model codes."""
 
-import sqlite3
-from collections.abc import Iterator
 from datetime import timedelta
-from pathlib import Path
-
-import pytest
 
 from tests.offers.adapters._queries_helpers import T0, offer, put
-from velkgram.apps.cli import MIGRATION_PACKAGES
-from velkgram.offers.adapters.sqlite.queries import SqliteOfferQueries
+from tests.offers.adapters.conftest import Db
 from velkgram.offers.domain.models import OfferKind
-from velkgram.shared.db import connect
-from velkgram.shared.migrate import apply_migrations
 
 AOC = 'Monitor Gamer Curvo Aoc Gaming U34g4c 34" Wqhd 180Hz'
 NOW = T0 + timedelta(days=3)
 
 
-@pytest.fixture
-def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    c = connect(tmp_path / "t.db")
-    apply_migrations(c, MIGRATION_PACKAGES)
-    yield c
-    c.close()
-
-
-def _codes(conn: sqlite3.Connection, message_id: int, channel_id: int = 1) -> list[str]:
-    rows = conn.execute(
+def _codes(conn: Db, message_id: int, channel_id: int = 1) -> list[str]:
+    rows = conn.sqlite.execute(
         "SELECT code FROM offer_codes WHERE channel_id = ? AND message_id = ? ORDER BY code",
         (channel_id, message_id),
     ).fetchall()
@@ -37,18 +21,18 @@ def _codes(conn: sqlite3.Connection, message_id: int, channel_id: int = 1) -> li
 # --- stored codes ------------------------------------------------------------------------------
 
 
-def test_upsert_stores_the_model_codes_of_a_product_title(conn: sqlite3.Connection) -> None:
+def test_upsert_stores_the_model_codes_of_a_product_title(conn: Db) -> None:
     put(conn, offer(1, title=AOC))
     assert _codes(conn, 1) == ["U34G4C"]
 
 
-def test_upsert_replaces_the_codes_when_the_title_changes(conn: sqlite3.Connection) -> None:
+def test_upsert_replaces_the_codes_when_the_title_changes(conn: Db) -> None:
     put(conn, offer(1, title=AOC))
     put(conn, offer(1, title="Monitor Gamer Asus Tuf Vg27aqme5f 27 QHD"))
     assert _codes(conn, 1) == ["VG27AQME5F"]
 
 
-def test_coupons_and_titles_without_a_code_store_none(conn: sqlite3.Connection) -> None:
+def test_coupons_and_titles_without_a_code_store_none(conn: Db) -> None:
     put(
         conn,
         offer(1, title="Cupom Kabum U34G4C", kind=OfferKind.coupon),
@@ -60,13 +44,13 @@ def test_coupons_and_titles_without_a_code_store_none(conn: sqlite3.Connection) 
 # --- peers: the same product in other stores ---------------------------------------------------
 
 
-def _peers(conn: sqlite3.Connection, message_id: int) -> list[tuple[str, int]]:
-    found = SqliteOfferQueries(conn).peers([(1, message_id)], NOW)
+def _peers(conn: Db, message_id: int) -> list[tuple[str, int]]:
+    found = conn.queries().peers([(1, message_id)], NOW)
     return [(p.store, p.price_cents) for p in found.get((1, message_id), ())]
 
 
 def test_peers_are_the_latest_price_per_other_store_cheapest_first(
-    conn: sqlite3.Connection,
+    conn: Db,
 ) -> None:
     put(
         conn,
@@ -78,7 +62,7 @@ def test_peers_are_the_latest_price_per_other_store_cheapest_first(
     assert _peers(conn, 1) == [("kabum", 139900), ("magalu", 141900)]
 
 
-def test_peers_never_include_the_offers_own_store(conn: sqlite3.Connection) -> None:
+def test_peers_never_include_the_offers_own_store(conn: Db) -> None:
     put(
         conn,
         offer(1, title=AOC, store="amazon", price=150000),
@@ -87,7 +71,7 @@ def test_peers_never_include_the_offers_own_store(conn: sqlite3.Connection) -> N
     assert _peers(conn, 1) == []
 
 
-def test_a_veto_keeps_a_different_variant_out(conn: sqlite3.Connection) -> None:
+def test_a_veto_keeps_a_different_variant_out(conn: Db) -> None:
     put(
         conn,
         offer(1, title="Samsung Galaxy A57 128Gb 5G", store="amazon", price=180000),
@@ -100,7 +84,7 @@ def test_a_veto_keeps_a_different_variant_out(conn: sqlite3.Connection) -> None:
     assert _peers(conn, 1) == [("mercadolivre", 158300)]
 
 
-def test_a_code_carried_by_too_many_offers_is_not_a_model(conn: sqlite3.Connection) -> None:
+def test_a_code_carried_by_too_many_offers_is_not_a_model(conn: Db) -> None:
     # RTX5060 is a chip, not a product: 25 different offers carry it
     put(
         conn,
@@ -117,7 +101,7 @@ def test_a_code_carried_by_too_many_offers_is_not_a_model(conn: sqlite3.Connecti
     assert _peers(conn, 1) == []
 
 
-def test_peers_ignore_old_deleted_unpriced_and_non_product_offers(conn: sqlite3.Connection) -> None:
+def test_peers_ignore_old_deleted_unpriced_and_non_product_offers(conn: Db) -> None:
     put(
         conn,
         offer(1, title=AOC, store="amazon", price=150000, at=NOW - timedelta(hours=1)),
@@ -129,14 +113,14 @@ def test_peers_ignore_old_deleted_unpriced_and_non_product_offers(conn: sqlite3.
     assert _peers(conn, 1) == []
 
 
-def test_peers_for_a_batch_of_cards(conn: sqlite3.Connection) -> None:
+def test_peers_for_a_batch_of_cards(conn: Db) -> None:
     put(
         conn,
         offer(1, title=AOC, store="amazon", price=150000),
         offer(2, title=AOC, store="kabum", price=144400),
         offer(3, title="Camiseta Dry Fit Preta", store="amazon", price=5000),
     )
-    found = SqliteOfferQueries(conn).peers([(1, 1), (1, 2), (1, 3), (1, 999)], NOW)
+    found = conn.queries().peers([(1, 1), (1, 2), (1, 3), (1, 999)], NOW)
     assert [p.store for p in found[(1, 1)]] == ["kabum"]
     assert [p.store for p in found[(1, 2)]] == ["amazon"]
     assert (1, 3) not in found and (1, 999) not in found
@@ -146,7 +130,7 @@ def test_peers_for_a_batch_of_cards(conn: sqlite3.Connection) -> None:
 
 
 def test_same_product_keeps_every_priced_offer_of_every_store_oldest_first(
-    conn: sqlite3.Connection,
+    conn: Db,
 ) -> None:
     put(
         conn,
@@ -155,7 +139,7 @@ def test_same_product_keeps_every_priced_offer_of_every_store_oldest_first(
         offer(3, title=AOC, store="amazon", price=139900, at=T0 + timedelta(days=2)),  # same store
         offer(4, title=AOC, store="magalu", price=141900, at=NOW - timedelta(days=60)),  # old: kept
     )
-    history = SqliteOfferQueries(conn).same_product(1, 3)
+    history = conn.queries().same_product(1, 3)
     assert history is not None
     assert [(o.store, o.price_cents) for o in history.offers] == [
         ("magalu", 141900),  # the oldest, 60 days back: history is kept, not windowed
@@ -165,18 +149,18 @@ def test_same_product_keeps_every_priced_offer_of_every_store_oldest_first(
     ]
 
 
-def test_same_product_is_none_for_an_unknown_or_non_product_offer(conn: sqlite3.Connection) -> None:
+def test_same_product_is_none_for_an_unknown_or_non_product_offer(conn: Db) -> None:
     put(conn, offer(1, title="Cupom U34G4C", kind=OfferKind.coupon))
-    q = SqliteOfferQueries(conn)
+    q = conn.queries()
     assert q.same_product(1, 1) is None
     assert q.same_product(1, 999) is None
 
 
 def test_same_product_with_no_other_store_still_returns_the_offer_itself(
-    conn: sqlite3.Connection,
+    conn: Db,
 ) -> None:
     put(conn, offer(1, title=AOC, store="amazon", price=150000))
-    history = SqliteOfferQueries(conn).same_product(1, 1)
+    history = conn.queries().same_product(1, 1)
     assert history is not None and [o.store for o in history.offers] == ["amazon"]
     assert (history.title, history.store) == (AOC, "amazon")
 
@@ -184,9 +168,7 @@ def test_same_product_with_no_other_store_still_returns_the_offer_itself(
 # --- products without a model code: the store's own product id, and at least the offer itself ---
 
 
-def _linked_offer(
-    conn: sqlite3.Connection, message_id: int, url: str, product_id: str, **kw
-) -> None:  # type: ignore[no-untyped-def]
+def _linked_offer(conn: Db, message_id: int, url: str, product_id: str, **kw) -> None:  # type: ignore[no-untyped-def]
     from tests.offers.adapters._queries_helpers import add_link
 
     add_link(conn, url, store=kw.get("store", "amazon"), product_id=product_id)
@@ -194,7 +176,7 @@ def _linked_offer(
 
 
 def test_offers_with_the_same_store_product_id_share_a_history_without_a_code(
-    conn: sqlite3.Connection,
+    conn: Db,
 ) -> None:
     t = "Creatina Monohidratada 300g Pura"
     _linked_offer(conn, 1, "https://l/a1", "B000AAA", title=t, price=8000, at=T0)
@@ -208,7 +190,7 @@ def test_offers_with_the_same_store_product_id_share_a_history_without_a_code(
         at=T0 + timedelta(days=2),
     )
     _linked_offer(conn, 3, "https://l/b", "B000BBB", title="Outra creatina 500g", price=9000, at=T0)
-    history = SqliteOfferQueries(conn).same_product(1, 2)
+    history = conn.queries().same_product(1, 2)
     assert history is not None
     assert [(o.store, o.price_cents) for o in history.offers] == [
         ("amazon", 8000),
@@ -217,21 +199,21 @@ def test_offers_with_the_same_store_product_id_share_a_history_without_a_code(
 
 
 def test_a_product_with_no_code_and_no_id_still_shows_its_own_price(
-    conn: sqlite3.Connection,
+    conn: Db,
 ) -> None:
     put(conn, offer(1, title="Camiseta Dry Fit Preta", store="amazon", price=5000))
-    history = SqliteOfferQueries(conn).same_product(1, 1)
+    history = conn.queries().same_product(1, 1)
     assert history is not None
     assert [(o.store, o.price_cents) for o in history.offers] == [("amazon", 5000)]
 
 
-def test_an_unpriced_offer_has_a_page_with_no_prices(conn: sqlite3.Connection) -> None:
+def test_an_unpriced_offer_has_a_page_with_no_prices(conn: Db) -> None:
     put(conn, offer(1, title="Camiseta Dry Fit Preta", store="amazon", price=None))
-    history = SqliteOfferQueries(conn).same_product(1, 1)
+    history = conn.queries().same_product(1, 1)
     assert history is not None and history.offers == ()
 
 
-def test_the_store_id_history_does_not_become_a_peer(conn: sqlite3.Connection) -> None:
+def test_the_store_id_history_does_not_become_a_peer(conn: Db) -> None:
     t = "Creatina Monohidratada 300g Pura"
     _linked_offer(
         conn, 1, "https://l/a1", "B000AAA", title=t, price=8000, at=NOW - timedelta(hours=2)
@@ -239,4 +221,4 @@ def test_the_store_id_history_does_not_become_a_peer(conn: sqlite3.Connection) -
     _linked_offer(
         conn, 2, "https://l/a2", "B000AAA", title=t, price=7500, at=NOW - timedelta(hours=1)
     )
-    assert SqliteOfferQueries(conn).peers([(1, 1)], NOW) == {}  # peers are other stores only
+    assert conn.queries().peers([(1, 1)], NOW) == {}  # peers are other stores only
