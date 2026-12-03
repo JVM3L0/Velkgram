@@ -9,6 +9,8 @@ Velkgram is a **modular monolith with hexagonal modules** (spec: `docs/superpowe
 
 ## Layout
 
+> **Migration in progress** (see `CLAUDE.md` → Stack direction): `adapters/sqlite/` and `migrations/*.sql` describe the code today; they become Postgres adapters on SQLAlchemy Core and one Alembic history. Boundaries and table ownership do not change.
+
 ```
 velkgram/
   shared/        events.py (plain-data payloads), deals.py (pure deal parsing shared by modules), ports.py (EventBus, Clock, ChangeSignal),

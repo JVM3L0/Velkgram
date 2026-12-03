@@ -19,6 +19,8 @@ TDD is mandatory: **red → green → refactor**. Write the failing test first, 
 | module boundaries | architecture | `lint-imports` | contracts in `pyproject.toml` |
 | internal latency (< 200 ms) | latency | `tests/alerting/test_latency.py` | `MemoryBus` + `FakeNotifier` |
 
+> **Migration in progress:** the target is real Postgres in adapter, contract and web tests (container), and no SQLite dialect. Until the migration plan says so, the SQLite notes below stand.
+
 **Never** call real Telegram, WhatsApp, or the network in tests. Real SQLite (temp file or `:memory:`) is fine in adapter and web tests.
 
 ## Fakes (`tests/fakes/`)

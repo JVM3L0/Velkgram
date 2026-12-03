@@ -42,6 +42,7 @@ description: Use when writing or reviewing any Velkgram code, SQL, log line, com
 - One Telegram session per environment (spec §9).
 
 ## SQL
+> **Current rules (SQLite).** Target during the Postgres migration: SQLAlchemy Core (no ORM) with bound parameters, `timestamptz` instead of ISO strings, Alembic revisions instead of `.sql` files, and `shared/db.py` still the only place that creates the engine. Follow the target only in tasks of the migration plan.
 - Plain SQL in adapters, with parameters (`?`). Never string-format values into SQL.
 - Migrations: `<module>/migrations/NNN_description.sql`, forward-only, idempotent DDL where possible.
 - WAL + `busy_timeout=5000` are set in `shared/db.py`. Don't open connections elsewhere.
