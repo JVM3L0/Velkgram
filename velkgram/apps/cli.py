@@ -10,6 +10,7 @@ import threading
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from telethon.sessions import StringSession
 
@@ -20,6 +21,7 @@ from velkgram.alerting.ports.notifier import NotifierError
 from velkgram.alerting.ports.notifier_state import NotifierStatus
 from velkgram.apps import notifier_wiring
 from velkgram.apps.enrichment import run_post_images
+from velkgram.apps.migrate_data import MigrateDataError, migrate_data
 from velkgram.apps.notifier_wiring import ChatHolder, MemoryNotifierStateStore
 from velkgram.apps.storage import (
     alert_queries,
@@ -53,8 +55,29 @@ from velkgram.reporting.services.metrics import build_report
 from velkgram.reporting.services.render import render_report
 from velkgram.shared.adapters.clock_system import SystemClock
 from velkgram.shared.config import Settings, load_settings
-from velkgram.shared.db import Database
+from velkgram.shared.db import Database, make_engine
 from velkgram.shared.logging import configure_logging
+
+
+def _migrate_data(args: argparse.Namespace) -> int:
+    settings = load_settings(os.environ)
+    if not settings.database_url:
+        print("DATABASE_URL is not set: nothing to copy into", file=sys.stderr)
+        return 2
+    engine = make_engine(settings.database_url, pool_size=2)
+    try:
+        report = migrate_data(
+            Path(args.source), engine, force_truncate=args.force_truncate, progress=print
+        )
+    except MigrateDataError as exc:
+        print(f"migrate-data failed: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+    print("verified:")
+    for line in report.lines():
+        print(f"  {line}")
+    return 0
 
 
 def _migrate(_args: argparse.Namespace) -> int:
@@ -388,6 +411,7 @@ def _date(value: str) -> date:
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "migrate": _migrate,
+    "migrate-data": _migrate_data,
     "login": _login_cmd,
     "hash-password": _hash_password,
     "vapid-keys": _vapid_keys,
@@ -406,6 +430,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="velkgram")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("migrate", help="apply pending database migrations")
+    copy = sub.add_parser(
+        "migrate-data", help="copy a SQLite database into the (empty) Postgres one"
+    )
+    copy.add_argument("--from", dest="source", required=True, help="path of the SQLite file")
+    copy.add_argument(
+        "--force-truncate",
+        action="store_true",
+        help="empty the Postgres tables first when they already hold data",
+    )
     sub.add_parser("login", help="interactive Telegram login; prints a StringSession")
     sub.add_parser("hash-password", help="hash a web password for WEB_PASSWORD_HASH")
     sub.add_parser("vapid-keys", help="generate a VAPID key pair for web push")
