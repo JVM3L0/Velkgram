@@ -3,8 +3,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.notifier_state import InMemoryNotifierStateStore
+from velkgram.alerting.adapters.postgres.notifier_state import PostgresNotifierStateStore
 from velkgram.alerting.adapters.sqlite.notifier_state import SqliteNotifierStateStore
 from velkgram.alerting.ports.notifier_state import NotifierStateStore, NotifierStatus
 from velkgram.shared.db import connect
@@ -13,10 +15,14 @@ from velkgram.shared.migrate import apply_migrations
 T0 = datetime(2026, 11, 6, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[NotifierStateStore]:
     if request.param == "memory":
         yield InMemoryNotifierStateStore()
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield PostgresNotifierStateStore(engine)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.alerting"])

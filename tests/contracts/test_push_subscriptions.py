@@ -3,8 +3,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.push_subscriptions import InMemoryPushSubscriptionStore
+from velkgram.alerting.adapters.postgres.push_subscriptions import PostgresPushSubscriptionStore
 from velkgram.alerting.adapters.sqlite.push_subscriptions import SqlitePushSubscriptionStore
 from velkgram.alerting.domain.push import MAX_SUBSCRIPTIONS_PER_USER, PushSubscription
 from velkgram.alerting.ports.push_subscriptions import PushSubscriptionStore
@@ -14,10 +16,14 @@ from velkgram.shared.migrate import apply_migrations
 T0 = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[PushSubscriptionStore]:
     if request.param == "memory":
         yield InMemoryPushSubscriptionStore()
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield PostgresPushSubscriptionStore(engine)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.alerting"])
@@ -100,3 +106,13 @@ def test_the_cap_drops_the_oldest_subscription(store: PushSubscriptionStore) -> 
     assert "https://fcm.googleapis.com/fcm/send/0" not in endpoints
     assert f"https://fcm.googleapis.com/fcm/send/{MAX_SUBSCRIPTIONS_PER_USER}" in endpoints
     assert len(store.for_user(2)) == 1
+
+
+def test_postgres_cap_holds_under_concurrent_adds(pg_engine: Engine) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = PostgresPushSubscriptionStore(pg_engine)
+    total = MAX_SUBSCRIPTIONS_PER_USER + 6
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: store.add(_sub(1, n, at=T0 + timedelta(seconds=n))), range(total)))
+    assert len(store.for_user(1)) == MAX_SUBSCRIPTIONS_PER_USER

@@ -5,9 +5,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine, text
 
 from tests.fakes.repositories import InMemoryAlertRepository
 from velkgram.alerting import Alert, AlertKind, AlertRepository, AlertStatus, SuppressionRule
+from velkgram.alerting.adapters.postgres.repository import PostgresAlertRepository
 from velkgram.alerting.adapters.sqlite.repository import SqliteAlertRepository
 from velkgram.shared.db import connect
 from velkgram.shared.migrate import apply_migrations
@@ -20,10 +22,20 @@ class RepoHandle:
     repo: AlertRepository
     memory: InMemoryAlertRepository | None = None
     conn: sqlite3.Connection | None = None
+    engine: Engine | None = None
 
     def suppressions(self) -> list[tuple[int, int, int, str, int, datetime]]:
         if self.memory is not None:
             return list(self.memory.suppressions)
+        if self.engine is not None:
+            with self.engine.connect() as c:
+                pg_rows = c.execute(
+                    text(
+                        "SELECT channel_id, message_id, wish_id, rule, matched_alert_id, "
+                        "created_at FROM alert_suppressions ORDER BY id"
+                    )
+                ).all()
+            return [tuple(r) for r in pg_rows]  # type: ignore[misc]
         assert self.conn is not None
         rows = self.conn.execute(
             "SELECT channel_id, message_id, wish_id, rule, matched_alert_id, created_at "
@@ -42,11 +54,15 @@ class RepoHandle:
         ]
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[RepoHandle]:
     if request.param == "memory":
         memory = InMemoryAlertRepository()
         yield RepoHandle(memory, memory=memory)
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield RepoHandle(PostgresAlertRepository(engine), engine=engine)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, ["velkgram.shared", "velkgram.alerting"])
