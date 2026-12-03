@@ -10,10 +10,11 @@ from velkgram.accounts.adapters.postgres.tables import metadata as accounts
 from velkgram.alerting.adapters.postgres.tables import metadata as alerting
 from velkgram.channels.adapters.postgres.tables import metadata as channels
 from velkgram.ingestion.adapters.postgres.tables import metadata as ingestion
+from velkgram.offers.adapters.postgres.tables import metadata as offers
 from velkgram.shared.adapters.postgres.tables import metadata as shared
 from velkgram.wishlist.adapters.postgres.tables import metadata as wishlist
 
-METADATAS = [shared, accounts, channels, wishlist, ingestion, alerting]
+METADATAS = [shared, accounts, channels, wishlist, ingestion, alerting, offers]
 
 
 def _include_object(

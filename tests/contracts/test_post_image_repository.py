@@ -3,9 +3,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.repositories import InMemoryPostImageRepository
 from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.offers.adapters.postgres.post_images import PostgresPostImageRepository
 from velkgram.offers.adapters.sqlite.post_images import SqlitePostImageRepository
 from velkgram.offers.domain.channel_page import PostImage
 from velkgram.offers.ports.post_images import PostImageRepository
@@ -15,10 +17,14 @@ from velkgram.shared.migrate import apply_migrations
 T0 = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[PostImageRepository]:
     if request.param == "memory":
         yield InMemoryPostImageRepository()
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield PostgresPostImageRepository(engine)
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, MIGRATION_PACKAGES)

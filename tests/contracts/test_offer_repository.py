@@ -5,9 +5,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.repositories import InMemoryOfferRepository
 from velkgram.apps.cli import MIGRATION_PACKAGES
+from velkgram.offers.adapters.postgres.repository import PostgresOfferRepository
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.domain.models import (
     CouponTier,
@@ -31,10 +33,14 @@ class Handle:
     conn: sqlite3.Connection | None = None
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Handle]:
     if request.param == "memory":
         yield Handle(InMemoryOfferRepository())
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield Handle(PostgresOfferRepository(engine))
         return
     conn = connect(tmp_path / "t.db")
     apply_migrations(conn, MIGRATION_PACKAGES)
@@ -272,3 +278,47 @@ def test_delete_offer_matches_removes_only_that_posts_matches(handle: Handle) ->
     assert handle.repo.delete_offer_matches(10, 1) == 2  # both wishes' matches of message 1
     assert len(handle.repo.priced_points(1)) == 1  # message 2 of wish 1 stays
     assert handle.repo.delete_offer_matches(10, 1) == 0  # idempotent
+
+
+def test_postgres_ids_above_32_bits_and_coupon_array_round_trip(pg_engine: Engine) -> None:
+    repo = PostgresOfferRepository(pg_engine)
+    o = _offer(2**40 + 3, -1002345678901, coupons=("ABC10", "XYZ"), kind=OfferKind.coupon)
+    repo.upsert(o)
+    assert repo.get(o.channel_id, o.message_id) == o
+
+
+def test_postgres_concurrent_upserts_of_one_offer_leave_one_row(pg_engine: Engine) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy import text
+
+    repo = PostgresOfferRepository(pg_engine)
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: repo.upsert(_offer(1, title=f"SSD {n}")), range(8)))
+    with pg_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM offers")).scalar_one() == 1
+        assert conn.execute(text("SELECT count(*) FROM offer_codes")).scalar_one() <= 1
+
+
+def test_postgres_add_matches_counts_only_new_rows(pg_engine: Engine) -> None:
+    repo = PostgresOfferRepository(pg_engine)
+    first = OfferMatch(1, 10, 1, 100, T0, MatchSource.live, T0)
+    second = OfferMatch(1, 10, 2, 100, T0, MatchSource.live, T0)
+    assert repo.add_matches([first, second]) == 2
+    assert repo.add_matches([first, second]) == 0
+    assert repo.add_match(first) is False
+
+
+def test_postgres_a_link_too_long_to_index_is_stored_as_none(pg_engine: Engine) -> None:
+    import random
+    import string
+
+    rnd = random.Random(1)
+    link = "https://x.com/" + "".join(rnd.choices(string.ascii_letters + string.digits, k=6000))
+    repo = PostgresOfferRepository(pg_engine)
+    repo.upsert(_offer(1, main_link=link))
+    stored = repo.get(10, 1)
+    assert stored is not None and stored.main_link is None
+    repo.upsert(_offer(2, main_link="https://x.com/ok"))
+    stored = repo.get(10, 2)
+    assert stored is not None and stored.main_link == "https://x.com/ok"

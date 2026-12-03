@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
 from tests.fakes.clock import FakeClock
 from tests.fakes.repositories import (
@@ -15,6 +16,8 @@ from tests.fakes.repositories import (
 )
 from velkgram.apps.cli import MIGRATION_PACKAGES
 from velkgram.offers import OfferBuilder, SourceMessage, rebuild_offers
+from velkgram.offers.adapters.postgres.links import PostgresLinkRepository
+from velkgram.offers.adapters.postgres.repository import PostgresOfferRepository
 from velkgram.offers.adapters.sqlite.links import SqliteLinkRepository
 from velkgram.offers.adapters.sqlite.repository import SqliteOfferRepository
 from velkgram.offers.domain.models import Offer
@@ -34,11 +37,15 @@ class Handle:
     links: LinkRepository
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def handle(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Handle]:
     if request.param == "memory":
         offers = InMemoryOfferRepository()
         yield Handle(offers, InMemoryLinkRepository(offers))
+        return
+    if request.param == "postgres":
+        engine: Engine = request.getfixturevalue("pg_engine")
+        yield Handle(PostgresOfferRepository(engine), PostgresLinkRepository(engine))
         return
     conn: sqlite3.Connection = connect(tmp_path / "t.db")
     apply_migrations(conn, MIGRATION_PACKAGES)
