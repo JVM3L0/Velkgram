@@ -13,6 +13,7 @@ class Settings:
     tg_api_hash: str | None = None
     tg_session: str | None = None
     db_path: Path = Path("./data/velkgram.db")
+    database_url: str | None = None  # Postgres; unset keeps SQLite until the cutover
     notifier: Literal["log", "telegram"] = "log"
     alert_bot_token: str | None = None
     alert_chat_id: int | None = None
@@ -45,6 +46,7 @@ class Settings:
         return (
             f"Settings(tg_api_id={self.tg_api_id!r}, tg_api_hash={mask(self.tg_api_hash)}, "
             f"tg_session={mask(self.tg_session)}, db_path={self.db_path!r}, "
+            f"database_url={mask(self.database_url)}, "
             f"notifier={self.notifier!r}, alert_bot_token={mask(self.alert_bot_token)}, "
             f"alert_chat_id={self.alert_chat_id!r}, "
             f"web_password_hash={mask(self.web_password_hash)}, "
@@ -55,6 +57,14 @@ class Settings:
             f"retention_days={self.retention_days}, images_dir={self.images_dir!r}, "
             f"images_max_mb={self.images_max_mb}, app_timezone={self.app_timezone.key!r})"
         )
+
+
+def normalize_database_url(url: str) -> str:
+    """Point a plain `postgres://` or `postgresql://` URL at the psycopg 3 driver."""
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
 
 
 def _value(env: Mapping[str, str], key: str, default: str) -> str:
@@ -121,6 +131,9 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         tg_api_hash=env.get("TG_API_HASH") or None,
         tg_session=env.get("TG_SESSION") or None,
         db_path=db_path,
+        database_url=normalize_database_url(url)
+        if (url := _value(env, "DATABASE_URL", ""))
+        else None,
         notifier=notifier,
         alert_bot_token=token,
         alert_chat_id=_alert_chat_id(env),

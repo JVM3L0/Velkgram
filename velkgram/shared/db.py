@@ -1,9 +1,11 @@
-"""SQLite connection helpers: explicit transactions and state versions."""
+"""Connection helpers: SQLite (until the cutover) and the Postgres engine."""
 
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+
+from sqlalchemy import Connection, Engine, create_engine
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -39,3 +41,15 @@ def bump_version(conn: sqlite3.Connection, name: str) -> int:
 def read_versions(conn: sqlite3.Connection) -> dict[str, int]:
     rows = conn.execute("SELECT name, version FROM state_versions").fetchall()
     return {str(r[0]): int(r[1]) for r in rows}
+
+
+def make_engine(url: str, *, pool_size: int = 10) -> Engine:
+    """Sync SQLAlchemy engine; `pool_pre_ping` survives Railway restarting Postgres."""
+    return create_engine(url, pool_size=pool_size, pool_pre_ping=True)
+
+
+@contextmanager
+def pg_transaction(engine: Engine) -> Generator[Connection]:
+    """One Postgres transaction: commit on success, roll back on any error."""
+    with engine.begin() as conn:
+        yield conn

@@ -45,6 +45,7 @@ Edit `.env`. Empty values count as unset and fall back to the default.
 | `TG_API_ID`, `TG_API_HASH` | from my.telegram.org |
 | `TG_SESSION` | output of `velkgram login` (see below) |
 | `DB_PATH` | `./data/velkgram.db` |
+| `DATABASE_URL` | optional, Postgres URL (`postgresql://user:pass@host:5432/db`). Unset keeps SQLite until the Postgres cutover. Tests read `DATABASE_URL_TEST` |
 | `NOTIFIER` | `log` (the only option in v1) |
 | `LOG_LEVEL` | `INFO` |
 | `RETENTION_DAYS` | days to keep message text (default `90`, minimum `30`) |

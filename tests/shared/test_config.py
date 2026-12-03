@@ -170,3 +170,17 @@ def test_push_is_disabled_by_default() -> None:
 
 def test_settings_repr_hides_the_vapid_private_key() -> None:
     assert "private-key-secret" not in repr(load_settings(_VAPID))
+
+
+def test_database_url_is_read_and_normalized_to_the_psycopg_driver() -> None:
+    s = load_settings({"DATABASE_URL": "postgresql://u:p@db.internal:5432/velkgram"})
+    assert s.database_url == "postgresql+psycopg://u:p@db.internal:5432/velkgram"
+    s = load_settings({"DATABASE_URL": "postgres://u:p@db.internal/velkgram"})
+    assert s.database_url == "postgresql+psycopg://u:p@db.internal/velkgram"
+    assert load_settings({}).database_url is None
+    assert load_settings({"DATABASE_URL": "  "}).database_url is None
+
+
+def test_settings_repr_hides_the_database_url() -> None:
+    s = load_settings({"DATABASE_URL": "postgresql://u:hunter2@db/velkgram"})
+    assert "hunter2" not in repr(s)
