@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13, FastAPI, Pydantic v2, pytest, existing Postgres test fixtures.
 
-**Status:** not started.
+**Status:** Tasks 1-9 done (2026-12-04); Task 10 is the wrap-up and the code review. Deviations: `POST /users/{id}/password-reset` (the server generates the password), alerts use an opaque cursor over the history port's offset, `GET /coupons/filters` added, the page's product-series logic moved to `offers/services/product_page.py`, `ApiError` lives in `shared/api_errors.py`, and the CSRF coverage test walks `app.openapi()` (this FastAPI nests routes lazily).
 
 **Spec:** `docs/superpowers/specs/2026-12-04-velkgram-api-v1-design.md`. Its decisions are binding (ids as strings, phase order, docs off in production); if a task contradicts it, stop and report.
 

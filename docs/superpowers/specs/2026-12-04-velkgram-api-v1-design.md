@@ -1,6 +1,6 @@
 # API v1
 
-Date: 2026-12-04. Status: scope approved 2026-12-04. Plan: `docs/superpowers/plans/2026-12-04-velkgram-api-v1.md`.
+Date: 2026-12-04. Status: implemented 2026-12-04 (see the plan for deviations). Plan: `docs/superpowers/plans/2026-12-04-velkgram-api-v1.md`.
 
 ## Goal
 A versioned JSON API under `/api/v1`, described by OpenAPI, that the React front in `web/` consumes
