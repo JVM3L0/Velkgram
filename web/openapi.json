@@ -185,6 +185,312 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "MatchOut": {
+        "description": "An offer that matched a wish.",
+        "properties": {
+          "cart_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cart Link"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "coupon_discount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coupon Discount"
+          },
+          "coupon_min_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coupon Min Cents"
+          },
+          "coupon_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coupon Scope"
+          },
+          "coupon_tiers": {
+            "items": {
+              "$ref": "#/components/schemas/CouponTierOut"
+            },
+            "title": "Coupon Tiers",
+            "type": "array"
+          },
+          "coupons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Coupons",
+            "type": "array"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "kind": {
+            "enum": [
+              "product",
+              "coupon"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "matched_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Price Cents"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "other_product": {
+            "title": "Other Product",
+            "type": "boolean"
+          },
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/PeerOut"
+            },
+            "title": "Peers",
+            "type": "array"
+          },
+          "posted_at": {
+            "format": "date-time",
+            "title": "Posted At",
+            "type": "string"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Url"
+          },
+          "redeem_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redeem Link"
+          },
+          "repost_count": {
+            "title": "Repost Count",
+            "type": "integer"
+          },
+          "seen_channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Seen Channels",
+            "type": "array"
+          },
+          "sold_out": {
+            "title": "Sold Out",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "live",
+              "retro"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "store_coupons": {
+            "title": "Store Coupons",
+            "type": "integer"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id",
+          "message_id",
+          "channel_name",
+          "posted_at",
+          "kind",
+          "title",
+          "price_cents",
+          "store",
+          "store_name",
+          "link",
+          "product_url",
+          "image_url",
+          "sold_out",
+          "deleted",
+          "comparable",
+          "repost_count",
+          "seen_channels",
+          "store_coupons",
+          "peers",
+          "coupons",
+          "coupon_discount",
+          "coupon_min_cents",
+          "coupon_scope",
+          "coupon_tiers",
+          "redeem_link",
+          "cart_link",
+          "text",
+          "source",
+          "matched_price_cents",
+          "other_product"
+        ],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "MatchPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MatchOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MatchPageOut",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "push_available": {
@@ -648,6 +954,24 @@
         "title": "ProductStatsOut",
         "type": "object"
       },
+      "RetroOut": {
+        "properties": {
+          "status": {
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RetroOut",
+        "type": "object"
+      },
       "StoreOfferOut": {
         "properties": {
           "at": {
@@ -857,6 +1181,75 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WishProductOut": {
+        "properties": {
+          "insight": {
+            "$ref": "#/components/schemas/InsightOut"
+          },
+          "matches": {
+            "$ref": "#/components/schemas/MatchPageOut"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PricePointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "range": {
+            "enum": [
+              "30",
+              "90",
+              "all"
+            ],
+            "title": "Range",
+            "type": "string"
+          },
+          "retro": {
+            "$ref": "#/components/schemas/RetroOut"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/ProductStatsOut"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/WishRefOut"
+          }
+        },
+        "required": [
+          "wish",
+          "range",
+          "stats",
+          "insight",
+          "points",
+          "matches",
+          "retro"
+        ],
+        "title": "WishProductOut",
+        "type": "object"
+      },
+      "WishRefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "max_price_cents": {
+            "title": "Max Price Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "max_price_cents"
+        ],
+        "title": "WishRefOut",
         "type": "object"
       }
     }
@@ -1517,6 +1910,229 @@
         "summary": "Product",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}/history": {
+      "get": {
+        "operationId": "history_api_v1_wishes__wish_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetroOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "wishes"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}/history/retry": {
+      "post": {
+        "operationId": "retry_api_v1_wishes__wish_id__history_retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetroOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry",
+        "tags": [
+          "wishes"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}/matches": {
+      "get": {
+        "operationId": "matches_api_v1_wishes__wish_id__matches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Matches",
+        "tags": [
+          "wishes"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}/product": {
+      "get": {
+        "operationId": "product_api_v1_wishes__wish_id__product_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "90",
+              "enum": [
+                "30",
+                "90",
+                "all"
+              ],
+              "title": "Range",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishProductOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product",
+        "tags": [
+          "wishes"
         ]
       }
     }

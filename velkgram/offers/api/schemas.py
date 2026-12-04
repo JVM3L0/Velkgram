@@ -142,3 +142,39 @@ class ProductOut(BaseModel):
     """True when the product is sold in a store other than the offer's own."""
     offers: list[StoreOfferOut]
     """The latest offers across stores, newest first (up to 50)."""
+
+
+class MatchOut(OfferCardOut):
+    """An offer that matched a wish."""
+
+    source: Literal["live", "retro"]
+    """`retro` rows come from the historical search, not from a live alert."""
+    matched_price_cents: int | None
+    other_product: bool
+    """Not the product this wish mostly matches: kept in the list, left out of chart and stats."""
+
+
+class MatchPageOut(BaseModel):
+    items: list[MatchOut]
+    next_cursor: str | None
+
+
+class WishRefOut(BaseModel):
+    id: int
+    name: str
+    max_price_cents: int
+
+
+class RetroOut(BaseModel):
+    status: Literal["running", "done", "failed"]
+    """`running` also stands for "not searched yet": the collector picks it up."""
+
+
+class WishProductOut(BaseModel):
+    wish: WishRefOut
+    range: Literal["30", "90", "all"]
+    stats: ProductStatsOut
+    insight: InsightOut
+    points: list[PricePointOut]
+    matches: MatchPageOut
+    retro: RetroOut

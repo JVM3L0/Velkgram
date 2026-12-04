@@ -68,6 +68,7 @@ from velkgram.ingestion.web.router import build_router as build_status_router
 from velkgram.offers import sparkline_svg
 from velkgram.offers.adapters.fs.image_store import FsImageStore
 from velkgram.offers.api.router import build_offers_router as build_offers_api_router
+from velkgram.offers.api.wish_history import build_wish_history_router
 from velkgram.offers.web.format import linkify
 from velkgram.offers.web.router import WishInfo
 from velkgram.offers.web.router import build_router as build_offers_router
@@ -484,6 +485,17 @@ def create_app(
             clock=clock,
         ),
         dependencies=[Depends(require_api_user)],
+    )
+    api.include_router(
+        build_wish_history_router(
+            get_conn=get_conn,
+            current_user=require_api_user,
+            make_queries=offer_queries,
+            channel_names=_channel_names,
+            get_wish=_wish_info,
+            request_retro=_request_retro,
+            clock=clock,
+        ),
     )
     app.include_router(api)
     return app
