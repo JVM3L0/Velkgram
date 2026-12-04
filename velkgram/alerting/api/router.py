@@ -4,6 +4,7 @@ import base64
 import binascii
 import logging
 from collections.abc import Callable, Iterator, Sequence
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -19,25 +20,39 @@ logger = logging.getLogger(__name__)
 
 MAX_PAGE = 100
 DEFAULT_PAGE = 50
-_MAX_OFFSET = 1_000_000
 
 
-def _encode(offset: int) -> str:
-    return base64.urlsafe_b64encode(f"o{offset}".encode()).decode().rstrip("=")
+_EARLIEST = datetime(2000, 1, 1, tzinfo=UTC)
+_LATEST = datetime(2100, 1, 1, tzinfo=UTC)
 
 
-def _decode(raw: str | None) -> int:
-    """The offset behind an opaque cursor; 0 when absent, a 400 when malformed."""
-    if not raw:
-        return 0
+def _encode(alert: Alert) -> str:
+    """The `(created_at, id)` of the last alert on a page: a keyset, stable while alerts arrive."""
+    raw = f"{alert.created_at.isoformat()}|{alert.id}"
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def _parse(raw: str) -> tuple[datetime, int] | None:
     try:
         text = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
-        offset = int(text.removeprefix("o")) if text.startswith("o") else -1
-    except (binascii.Error, UnicodeDecodeError, ValueError):
-        offset = -1
-    if not 0 <= offset <= _MAX_OFFSET:
+        stamp, alert_id = text.split("|")
+        created_at, number = datetime.fromisoformat(stamp), int(alert_id)
+        in_range = created_at.tzinfo is not None and _EARLIEST <= created_at <= _LATEST
+    except (binascii.Error, UnicodeDecodeError, ValueError, OverflowError):
+        return None  # OverflowError: year 1 with a positive offset has no UTC equivalent
+    if not in_range:
+        return None
+    return (created_at, number) if 0 < number <= 2**63 - 1 else None
+
+
+def _decode(raw: str | None) -> tuple[datetime, int] | None:
+    """The keyset behind an opaque cursor; None when absent, a 400 when malformed."""
+    if not raw:
+        return None
+    keyset = _parse(raw)
+    if keyset is None:
         raise ApiError(400, "validation", "Cursor inválido", {"cursor": "Cursor inválido"})
-    return offset
+    return keyset
 
 
 def build_alerts_router(
@@ -68,9 +83,8 @@ def build_alerts_router(
         cursor: str | None = None,
         limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = DEFAULT_PAGE,
     ) -> AlertPageOut:
-        offset = _decode(cursor)
         fetched = make_queries(conn).history(
-            limit + 1, offset, wish_ids=user_wish_ids(conn, user.id or 0)
+            limit + 1, 0, wish_ids=user_wish_ids(conn, user.id or 0), before=_decode(cursor)
         )
         shown = fetched[:limit]
         wishes, channels = wish_names(conn), channel_names(conn)
@@ -98,7 +112,7 @@ def build_alerts_router(
             for a in shown
         ]
         return AlertPageOut(
-            items=items, next_cursor=_encode(offset + limit) if len(fetched) > limit else None
+            items=items, next_cursor=_encode(shown[-1]) if len(fetched) > limit else None
         )
 
     return router

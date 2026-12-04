@@ -55,6 +55,7 @@ from velkgram.apps.storage import (
 )
 from velkgram.apps.web.api import build_api_router
 from velkgram.apps.web.api_support import (
+    ApiBodyLimit,
     install_api_errors,
     require_api_admin,
     require_api_user,
@@ -278,6 +279,7 @@ def create_app(
     # same_site="lax" keeps the session when a link (e.g. a Telegram alert) opens the app,
     # yet the browser still withholds the cookie on cross-site POSTs, which is the CSRF
     # protection for forms. Keep every state-changing route off GET.
+    app.add_middleware(ApiBodyLimit)
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.web_secret_key,

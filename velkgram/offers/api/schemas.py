@@ -62,8 +62,10 @@ class OfferCardOut(BaseModel):
 class FeedOut(BaseModel):
     items: list[OfferCardOut]
     next_cursor: str | None
-    newest_cursor: str
-    """Pass it as `since` to `/offers/new` to count what arrives after this page was read."""
+    newest_cursor: str | None
+    """Pass it as `since` to `/offers/new` to count what arrives after the list was read.
+
+    Only on the first page (no `cursor` given): later pages must not move the counting point."""
 
 
 class NewCountOut(BaseModel):

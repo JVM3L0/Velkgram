@@ -10,6 +10,7 @@ from velkgram.accounts import User
 from velkgram.channels import Channel, ChannelCommands, ChannelRepository, InvalidChannel
 from velkgram.channels.api.schemas import ChannelOut, EnabledIn, NewChannelIn
 from velkgram.shared.api_errors import ApiError
+from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
@@ -46,7 +47,8 @@ def build_channels_router(
         ]
 
     def existing(repo: ChannelRepository, raw_id: str) -> Channel:
-        channel = repo.get(int(raw_id)) if raw_id.isdigit() and int(raw_id) < 2**63 else None
+        channel_id = parse_id(raw_id)
+        channel = repo.get(channel_id) if channel_id is not None else None
         if channel is None:
             raise ApiError(404, "not_found", _NOT_FOUND)
         return channel

@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from velkgram.accounts import User
@@ -16,7 +16,6 @@ from velkgram.shared.api_errors import ApiError
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
-_MAX_BODY = 8192
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+={0,2}")
 _INVALID = "Inscrição inválida"
 
@@ -48,13 +47,6 @@ class PushSentOut(BaseModel):
     message: str
 
 
-def _capped(request: Request) -> None:
-    """A subscription is a few hundred bytes: refuse a body that declares more than the cap."""
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > _MAX_BODY:
-        raise ApiError(413, "payload_too_large", "Corpo grande demais")
-
-
 def _valid_key(value: str) -> bool:
     return bool(value) and _BASE64URL.fullmatch(value) is not None
 
@@ -68,7 +60,7 @@ def build_push_router(
     make_notifier: Callable[[Database], Notifier],
     clock: Clock,
 ) -> APIRouter:
-    router = APIRouter(tags=["push"], dependencies=[Depends(_capped)])
+    router = APIRouter(tags=["push"])
 
     @router.get("/push/key", response_model=KeyOut)
     def key(_user: Annotated[User, Depends(current_user)]) -> KeyOut:

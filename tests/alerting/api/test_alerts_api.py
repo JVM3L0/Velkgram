@@ -1,13 +1,15 @@
 """`GET /api/v1/alerts`: the signed-in user's alert history."""
 
+import base64
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.alerting.web.test_alert_router import CHANNEL, _client, _seed
+from tests.alerting.web.test_alert_router import CHANNEL, NOW, _client, _iso, _seed
 from tests.alerting.web.test_alert_router_users import _seed as seed_two_users
-from tests.apps.web_support import make_client, make_user_client
+from tests.apps.web_support import make_client, make_settings, make_user_client
+from velkgram.shared.db import connect
 
 
 def test_the_alerts_list_has_names_prices_and_links(tmp_path: Path) -> None:
@@ -38,9 +40,37 @@ def test_alerts_paginate_with_an_opaque_cursor(tmp_path: Path) -> None:
     assert [a["message_id"] for a in last["items"]] == ["1"] and last["next_cursor"] is None
 
 
+def test_a_new_alert_between_pages_does_not_repeat_or_skip_rows(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    _seed(tmp_path, [(i, 1000 + i, "sent") for i in range(1, 8)])
+    first = client.get("/api/v1/alerts", params={"limit": 3}).json()
+    conn = connect(make_settings(tmp_path).db_path)
+    try:
+        conn.execute(
+            "INSERT INTO alerts (wish_id, channel_id, message_id, price_cents, price_unknown, "
+            "dedup_key, status, attempts, created_at, latency_telegram_ms, latency_internal_ms) "
+            "VALUES (1, ?, 99, 5, 0, 'k99', 'sent', 1, ?, 1, 1)",
+            (CHANNEL, _iso(NOW)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    second = client.get(
+        "/api/v1/alerts", params={"limit": 3, "cursor": first["next_cursor"]}
+    ).json()
+    assert [a["message_id"] for a in second["items"]] == ["4", "3", "2"]  # no repeat of 5
+
+
 def test_a_malformed_cursor_or_page_size_is_a_validation_error(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    for params in ({"cursor": "junk"}, {"cursor": "bm9wZQ"}, {"limit": 0}, {"limit": 101}):
+    stamp = base64.urlsafe_b64encode(b"0001-01-01T00:00:00+14:00|1").decode().rstrip("=")
+    for params in (
+        {"cursor": "junk"},
+        {"cursor": "bm9wZQ"},
+        {"cursor": stamp},
+        {"limit": 0},
+        {"limit": 101},
+    ):
         r = client.get("/api/v1/alerts", params=params)
         assert r.status_code == 400 and r.json()["error"]["code"] == "validation", params
 

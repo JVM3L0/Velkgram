@@ -8,9 +8,16 @@ from fastapi import APIRouter, Depends, Response
 
 from velkgram.accounts import User
 from velkgram.shared.api_errors import ApiError
+from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
 from velkgram.wishlist import InvalidWish, Wish, WishCommands, WishRepository
-from velkgram.wishlist.api.schemas import EnabledIn, WishIn, WishOut, WishStatsOut
+from velkgram.wishlist.api.schemas import (
+    EnabledIn,
+    WishIn,
+    WishOut,
+    WishStatsOut,
+    WishUpdateIn,
+)
 
 _NOT_FOUND = "Desejo não encontrado"
 # The domain reports a pt-BR sentence; the field it belongs to is told apart here.
@@ -19,7 +26,6 @@ _FIELD_OF = {
     "Informe ao menos um termo obrigatório": "required_terms",
     "Preço máximo deve ser maior que zero": "max_price_cents",
 }
-_MAX_ID = 2**63 - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +78,8 @@ def build_wishes_router(
 
     def owned(repo: WishRepository, raw_id: str, user: User) -> Wish:
         """The user's own wish; someone else's looks exactly like one that does not exist."""
-        wish = repo.get(int(raw_id)) if raw_id.isdigit() and 0 < int(raw_id) <= _MAX_ID else None
+        wish_id = parse_id(raw_id)
+        wish = repo.get(wish_id) if wish_id else None
         if wish is None or wish.user_id != user.id:
             raise ApiError(404, "not_found", _NOT_FOUND)
         return wish
@@ -117,7 +124,7 @@ def build_wishes_router(
     @router.put("/wishes/{wish_id}", response_model=WishOut)
     def update(
         wish_id: str,
-        body: WishIn,
+        body: WishUpdateIn,
         conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> WishOut:
@@ -129,7 +136,7 @@ def build_wishes_router(
             required_terms=_terms(body.required_terms),
             excluded_terms=_terms(body.excluded_terms),
             max_price_cents=body.max_price_cents,
-            enabled=body.enabled,
+            enabled=current.enabled if body.enabled is None else body.enabled,
         )
         try:
             WishCommands(repo).update(updated)

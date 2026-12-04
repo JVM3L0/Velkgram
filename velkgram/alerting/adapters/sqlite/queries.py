@@ -21,14 +21,23 @@ class SqliteAlertQueries:
         self._conn = conn
 
     def history(
-        self, limit: int, offset: int, wish_ids: Sequence[int] | None = None
+        self,
+        limit: int,
+        offset: int,
+        wish_ids: Sequence[int] | None = None,
+        before: tuple[datetime, int] | None = None,
     ) -> list[Alert]:
-        where, params = "", ()
+        conditions: list[str] = []
+        params: list[object] = []
         if wish_ids is not None:
             if not wish_ids:
                 return []
-            where = f"WHERE wish_id IN ({', '.join('?' * len(wish_ids))}) "
-            params = tuple(wish_ids)
+            conditions.append(f"wish_id IN ({', '.join('?' * len(wish_ids))})")
+            params.extend(wish_ids)
+        if before is not None:
+            conditions.append("(created_at, id) < (?, ?)")
+            params.extend((to_iso(before[0]), before[1]))
+        where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
         rows = self._conn.execute(
             f"SELECT {COLUMNS} FROM alerts {where}ORDER BY created_at DESC, id DESC "
             "LIMIT ? OFFSET ?",

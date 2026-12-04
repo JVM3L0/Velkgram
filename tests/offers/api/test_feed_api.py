@@ -150,3 +150,50 @@ def test_the_filter_options_list_stores_and_channels(tmp_path: Path) -> None:
         {"key": "kabum", "name": "KaBuM!"},
     ]
     assert body["channels"] == []  # no channel rows in this database
+
+
+def test_an_empty_since_is_a_validation_error_not_a_crash(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    for path in ("/api/v1/offers/new", "/api/v1/coupons/new"):
+        for params in ({"since": ""}, {}):
+            r = client.get(path, params=params)
+            assert r.status_code == 400, (path, params)
+            assert (
+                r.json()["error"]["code"] == "validation" and "since" in r.json()["error"]["fields"]
+            )
+
+
+def test_odd_digit_characters_are_not_ids(tmp_path: Path) -> None:
+    client = _client(tmp_path, offer(1))
+    for bad in ("--5", "²", "٣", "1e3", "+1", " 1"):
+        assert client.get(f"/api/v1/offers/{bad}/1").status_code == 404, bad
+        assert client.get(f"/api/v1/offers/1/{bad}").status_code == 404, bad
+    assert client.get("/api/v1/offers", params={"channel": "²"}).status_code == 200
+
+
+def test_only_the_first_page_carries_the_counting_cursor(tmp_path: Path) -> None:
+    client = _client(tmp_path, *[offer(i, title=f"P{i}") for i in range(1, 6)])
+    first = client.get("/api/v1/offers", params={"limit": 2}).json()
+    assert first["newest_cursor"]
+    later = client.get("/api/v1/offers", params={"limit": 2, "cursor": first["next_cursor"]}).json()
+    assert later["newest_cursor"] is None
+    coupons = client.get("/api/v1/coupons").json()
+    assert coupons["newest_cursor"]
+
+
+def test_a_cursor_with_an_impossible_timestamp_is_a_400(tmp_path: Path) -> None:
+    import base64
+
+    client = _client(tmp_path)
+    for stamp in ("0001-01-01T00:00:00+14:00|1|1", "9999-12-31T23:59:59+00:00|1|1"):
+        cursor = base64.urlsafe_b64encode(stamp.encode()).decode().rstrip("=")
+        for path in ("/api/v1/offers", "/api/v1/coupons"):
+            r = client.get(path, params={"cursor": cursor})
+            assert r.status_code == 400 and r.json()["error"]["code"] == "validation"
+        assert client.get("/api/v1/offers/new", params={"since": cursor}).status_code == 400
+
+
+def test_an_oversized_search_is_refused(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    assert client.get("/api/v1/offers", params={"q": "x" * 201}).status_code == 400
+    assert client.get("/api/v1/coupons", params={"q": "x" * 201}).status_code == 400

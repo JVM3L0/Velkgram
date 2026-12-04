@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 from velkgram.alerting.domain.models import Alert, SuppressionRule
@@ -34,9 +34,17 @@ class LatencySample:
 
 class AlertQueries(Protocol):
     def history(
-        self, limit: int, offset: int, wish_ids: Sequence[int] | None = None
+        self,
+        limit: int,
+        offset: int,
+        wish_ids: Sequence[int] | None = None,
+        before: tuple[datetime, int] | None = None,
     ) -> list[Alert]:
-        """Newest first; only the alerts of `wish_ids` when given (empty means none)."""
+        """Newest first; only the alerts of `wish_ids` when given (empty means none).
+
+        `before` is the `(created_at, id)` of the last alert already read: only strictly older
+        ones are returned, so pages stay stable while new alerts arrive (unlike `offset`).
+        """
         ...
 
     def recent_failures(self, limit: int) -> list[Alert]:

@@ -163,3 +163,25 @@ def test_an_unknown_api_path_is_a_json_404(client: TestClient) -> None:
 def test_the_pages_keep_their_own_error_handling(client: TestClient) -> None:
     r = client.get("/wishes")  # not logged in: the page redirects, it is not a JSON error
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_a_chunked_body_over_the_cap_is_refused_while_it_is_read(client: TestClient) -> None:
+    def chunks() -> Iterator[bytes]:
+        for _ in range(8):
+            yield b"x" * 8192  # no content-length: the size is only known by reading
+
+    r = _logged(client).post(
+        "/api/v1/probe/write",
+        content=chunks(),
+        headers={**CSRF, "content-type": "application/json"},
+    )
+    assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
+
+
+def test_a_declared_oversized_body_is_refused_and_small_ones_pass(client: TestClient) -> None:
+    big = _logged(client).post(
+        "/api/v1/probe/write", json={"count": 1, "pad": "x" * 40000}, headers=CSRF
+    )
+    assert big.status_code == 413
+    ok = client.post("/api/v1/probe/write", json={"count": 1}, headers=CSRF)
+    assert ok.status_code == 200

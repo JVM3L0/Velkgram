@@ -98,14 +98,14 @@ def test_bad_keys_are_rejected(tmp_path: Path, keys: object) -> None:
 
 def test_an_oversized_body_is_refused(tmp_path: Path) -> None:
     client, settings, _ = _client(tmp_path)
-    huge = json.dumps({"endpoint": f"{FCM}{'a' * 20000}", "keys": KEYS})
+    huge = json.dumps({"endpoint": f"{FCM}{'a' * 40000}", "keys": KEYS})
     r = client.post(SUBSCRIBE, content=huge, headers={**CSRF, "content-type": "application/json"})
     assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
     assert _rows(settings, 1) == []
     junk = client.post(
-        SUBSCRIBE, content=b"x" * 20000, headers={**CSRF, "content-type": "application/json"}
+        SUBSCRIBE, content=b"x" * 40000, headers={**CSRF, "content-type": "application/json"}
     )
-    assert junk.status_code == 400 and _rows(settings, 1) == []
+    assert junk.status_code == 413 and _rows(settings, 1) == []
 
 
 def test_unsubscribe_and_status_are_scoped_to_the_caller(tmp_path: Path) -> None:

@@ -21,9 +21,9 @@ from velkgram.offers.api.schemas import (
 from velkgram.offers.domain.insight import PriceVerdict, price_insight
 from velkgram.offers.domain.models import MatchSource, RetroStatus
 from velkgram.offers.ports.queries import FeedCursor, MatchCard, OfferQueries
-from velkgram.offers.web.format import SQLITE_MAX_INT
 from velkgram.offers.web.router import WishInfo
 from velkgram.shared.api_errors import ApiError
+from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
@@ -53,11 +53,8 @@ def build_wish_history_router(
 
     def own_wish(conn: Database, raw_id: str, user: User) -> WishInfo:
         """The user's own wish; someone else's looks exactly like one that does not exist."""
-        wish = (
-            get_wish(conn, int(raw_id))
-            if raw_id.isdigit() and 0 < int(raw_id) <= SQLITE_MAX_INT
-            else None
-        )
+        wish_id = parse_id(raw_id)
+        wish = get_wish(conn, wish_id) if wish_id else None
         if wish is None or wish.user_id != user.id:
             raise ApiError(404, "not_found", "Desejo não encontrado")
         return wish

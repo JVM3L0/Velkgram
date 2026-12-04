@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Engine, func, select
+from sqlalchemy import ColumnElement, Engine, func, select, tuple_
 
 from velkgram.alerting.adapters.postgres.repository import COLUMNS, to_alert
 from velkgram.alerting.adapters.postgres.tables import alert_suppressions as sup
@@ -29,9 +29,15 @@ class PostgresAlertQueries:
         self._engine = engine
 
     def history(
-        self, limit: int, offset: int, wish_ids: Sequence[int] | None = None
+        self,
+        limit: int,
+        offset: int,
+        wish_ids: Sequence[int] | None = None,
+        before: tuple[datetime, int] | None = None,
     ) -> list[Alert]:
         stmt = select(*COLUMNS).order_by(alerts.c.created_at.desc(), alerts.c.id.desc())
+        if before is not None:
+            stmt = stmt.where(tuple_(alerts.c.created_at, alerts.c.id) < tuple_(*before))
         if wish_ids is not None:
             if not wish_ids:
                 return []

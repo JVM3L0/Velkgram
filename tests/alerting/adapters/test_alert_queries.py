@@ -150,3 +150,22 @@ def test_history_can_be_limited_to_some_wishes(stack: Stack) -> None:
     assert [a.message_id for a in q.history(10, 0, wish_ids=[1])] == [1]
     assert q.history(10, 0, wish_ids=[]) == []  # a user with no wishes sees nothing
     assert len(q.history(10, 0)) == 3  # no filter: everything, as before
+
+
+def test_history_before_keeps_pages_stable_while_new_alerts_arrive(
+    seeded: AlertQueries, stack: Stack
+) -> None:
+    first = seeded.history(limit=3, offset=0)
+    last = first[-1]
+    assert last.id is not None
+    stack.repo.add(_alert(9, 9, D2 + timedelta(days=5)))  # a newer alert lands in between
+    rest = seeded.history(limit=10, offset=0, before=(last.created_at, last.id))
+    assert [(a.channel_id, a.message_id) for a in rest] == [(1, 2), (2, 1), (1, 1)]
+    assert all((a.created_at, a.id or 0) < (last.created_at, last.id) for a in rest)
+
+
+def test_history_before_combines_with_the_wish_filter(seeded: AlertQueries) -> None:
+    newest = seeded.history(limit=1, offset=0)[0]
+    assert newest.id is not None
+    older = seeded.history(10, 0, wish_ids=[1], before=(newest.created_at, newest.id))
+    assert {a.wish_id for a in older} == {1}

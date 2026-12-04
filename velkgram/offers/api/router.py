@@ -1,13 +1,13 @@
 """`/offers`: the feed, its filters and the live count of new offers."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
 from velkgram.offers.api.cards import card_out
-from velkgram.offers.api.cursor import encode_cursor, parse_cursor, render_cursor
+from velkgram.offers.api.cursor import encode_cursor, parse_cursor, render_cursor, require_cursor
 from velkgram.offers.api.schemas import (
     ChannelOption,
     FeedOut,
@@ -32,8 +32,9 @@ from velkgram.offers.ports.queries import (
     OfferQueries,
 )
 from velkgram.offers.services.product_page import product_series, store_summaries
-from velkgram.offers.web.format import SQLITE_MAX_INT, safe_href
+from velkgram.offers.web.format import safe_href
 from velkgram.shared.api_errors import ApiError
+from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
@@ -69,7 +70,7 @@ def build_offers_router(
         priced: bool,
         channel: str | None,
     ) -> FeedFilter:
-        channel_id = int(channel) if channel and channel.lstrip("-").isdigit() else None
+        channel_id = parse_id(channel, signed=True)
         return FeedFilter(
             q=q.strip() or None,
             min_cents=min_cents,
@@ -82,7 +83,7 @@ def build_offers_router(
     @router.get("/offers", response_model=FeedOut)
     def feed(
         conn: Annotated[Database, Depends(get_conn)],
-        q: str = "",
+        q: Annotated[str, Query(max_length=200)] = "",
         min_cents: Annotated[int | None, Query(alias="min", ge=0)] = None,
         max_cents: Annotated[int | None, Query(alias="max", ge=0)] = None,
         store: Annotated[list[str] | None, Query()] = None,
@@ -94,7 +95,8 @@ def build_offers_router(
         names = channel_names(conn)
         flt = feed_filter(names, q, min_cents, max_cents, store or [], priced, channel)
         queries = make_queries(conn)
-        page = queries.feed(flt, parse_cursor(cursor), limit)
+        after = parse_cursor(cursor)
+        page = queries.feed(flt, after, limit)
         now = clock.now()
         counts = queries.coupon_counts(now, _ACTIVE_COUPON_HOURS)
         peers = queries.peers([(c.channel_id, c.message_id) for c in page.cards], now)
@@ -102,26 +104,24 @@ def build_offers_router(
             card_out(c, names, counts, peers.get((c.channel_id, c.message_id), ()))
             for c in page.cards
         ]
-        newest = render_cursor(now) if not page.cards else _cursor_of(page.cards[0])
         return FeedOut(
             items=items,
             next_cursor=encode_cursor(page.next_cursor) if page.next_cursor and items else None,
-            newest_cursor=encode_cursor(newest),
+            newest_cursor=_newest(page.cards, now) if after is None else None,
         )
 
     @router.get("/offers/new", response_model=NewCountOut)
     def feed_new(
         conn: Annotated[Database, Depends(get_conn)],
         since: str,
-        q: str = "",
+        q: Annotated[str, Query(max_length=200)] = "",
         min_cents: Annotated[int | None, Query(alias="min", ge=0)] = None,
         max_cents: Annotated[int | None, Query(alias="max", ge=0)] = None,
         store: Annotated[list[str] | None, Query()] = None,
         priced: bool = False,
         channel: str | None = None,
     ) -> NewCountOut:
-        after = parse_cursor(since, field="since")
-        assert after is not None  # `since` is required and non-empty
+        after = require_cursor(since, field="since")
         flt = feed_filter(
             channel_names(conn), q, min_cents, max_cents, store or [], priced, channel
         )
@@ -143,9 +143,10 @@ def build_offers_router(
         )
 
     def product_id(raw: str) -> int:
-        if not raw.lstrip("-").isdigit() or abs(int(raw)) > SQLITE_MAX_INT:
+        value = parse_id(raw, signed=True)
+        if value is None:
             raise ApiError(404, "not_found", "Produto não encontrado")
-        return int(raw)
+        return value
 
     @router.get("/offers/{channel_id}/{message_id}", response_model=ProductOut)
     def product(
@@ -226,7 +227,7 @@ def build_offers_router(
     @router.get("/coupons", response_model=FeedOut, tags=["coupons"])
     def coupons(
         conn: Annotated[Database, Depends(get_conn)],
-        q: str = "",
+        q: Annotated[str, Query(max_length=200)] = "",
         store: Annotated[list[str] | None, Query()] = None,
         active: bool = True,
         cursor: str | None = None,
@@ -234,29 +235,26 @@ def build_offers_router(
     ) -> FeedOut:
         queries = make_queries(conn)
         now = clock.now()
-        page = queries.coupons(
-            coupon_filter(queries, now, q, store or [], active), parse_cursor(cursor), limit
-        )
+        after = parse_cursor(cursor)
+        page = queries.coupons(coupon_filter(queries, now, q, store or [], active), after, limit)
         names = channel_names(conn)
-        newest = _cursor_of(page.cards[0]) if page.cards else render_cursor(now)
         return FeedOut(
             items=[card_out(c, names, {}) for c in page.cards],
             next_cursor=encode_cursor(page.next_cursor)
             if page.next_cursor and page.cards
             else None,
-            newest_cursor=encode_cursor(newest),
+            newest_cursor=_newest(page.cards, now) if after is None else None,
         )
 
     @router.get("/coupons/new", response_model=NewCountOut, tags=["coupons"])
     def coupons_new(
         conn: Annotated[Database, Depends(get_conn)],
         since: str,
-        q: str = "",
+        q: Annotated[str, Query(max_length=200)] = "",
         store: Annotated[list[str] | None, Query()] = None,
         active: bool = True,
     ) -> NewCountOut:
-        after = parse_cursor(since, field="since")
-        assert after is not None
+        after = require_cursor(since, field="since")
         queries = make_queries(conn)
         flt = coupon_filter(queries, clock.now(), q, store or [], active)
         count = queries.count_coupons_after(flt, after)
@@ -270,6 +268,11 @@ def build_offers_router(
         ]
 
     return router
+
+
+def _newest(cards: Sequence[OfferCard], now: datetime) -> str:
+    """The cursor `/new` counts from: the newest card read, or "a minute ago" for an empty list."""
+    return encode_cursor(_cursor_of(cards[0]) if cards else render_cursor(now))
 
 
 def _cursor_of(card: OfferCard) -> FeedCursor:

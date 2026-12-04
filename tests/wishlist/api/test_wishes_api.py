@@ -174,3 +174,21 @@ def test_writes_need_the_header_and_a_session(tmp_path: Path) -> None:
     assert anonymous.get("/api/v1/wishes").status_code == 401
     assert anonymous.post("/api/v1/wishes", json=BODY).status_code == 403
     assert anonymous.post("/api/v1/wishes", json=BODY, headers=CSRF).status_code == 401
+
+
+def test_editing_a_paused_wish_without_enabled_keeps_it_paused(tmp_path: Path) -> None:
+    client = make_client(tmp_path)
+    _create(client, enabled=False)
+    body = {k: v for k, v in BODY.items() if k != "enabled"} | {"name": "Renomeado"}
+    r = client.put("/api/v1/wishes/1", json=body, headers=CSRF)
+    assert r.status_code == 200 and r.json()["enabled"] is False
+    again = client.put("/api/v1/wishes/1", json={**body, "enabled": True}, headers=CSRF)
+    assert again.json()["enabled"] is True
+
+
+def test_odd_ids_are_a_404_and_huge_terms_a_400(tmp_path: Path) -> None:
+    client = make_client(tmp_path)
+    for bad in ("²", "--1", "1e2"):
+        assert client.get(f"/api/v1/wishes/{bad}").status_code == 404, bad
+    long = client.post("/api/v1/wishes", json={**BODY, "required_terms": ["x" * 201]}, headers=CSRF)
+    assert long.status_code == 400 and long.json()["error"]["code"] == "validation"

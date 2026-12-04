@@ -7,7 +7,9 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from velkgram.accounts import Role, User
 from velkgram.apps.storage import user_repo
@@ -112,6 +114,7 @@ __all__ = [
     "API_PREFIX",
     "CSRF_HEADER",
     "CSRF_VALUE",
+    "ApiBodyLimit",
     "ApiError",
     "csrf_guard",
     "error_body",
@@ -119,3 +122,56 @@ __all__ = [
     "require_api_admin",
     "require_api_user",
 ]
+
+
+MAX_API_BODY = 32 * 1024
+"""Every JSON body of the API is a few KB at most; a bigger one is refused while it is read."""
+
+
+class ApiBodyLimit:
+    """ASGI middleware: a request body over `max_bytes` gets a JSON 413, chunked or not.
+
+    A chunked body has no declared size, so it is counted while read: once over the cap the
+    rest is cut off and whatever the app answers to the truncated body is replaced by the 413.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: int = MAX_API_BODY) -> None:
+        self._app = app
+        self._max = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not (path == API_PREFIX or path.startswith(API_PREFIX + "/")):
+            await self._app(scope, receive, send)
+            return
+        declared = Headers(scope=scope).get("content-length", "")
+        if declared.isdigit() and int(declared) > self._max:
+            await self._refuse(scope, receive, send)
+            return
+        seen = 0
+        tripped = False
+
+        async def counted() -> Message:
+            nonlocal seen, tripped
+            if tripped:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self._max:
+                    tripped = True
+                    return {"type": "http.request", "body": b"", "more_body": False}
+            return message
+
+        async def guarded(message: Message) -> None:
+            if not tripped:
+                await send(message)
+
+        await self._app(scope, counted, guarded)
+        if tripped:
+            await self._refuse(scope, receive, send)
+
+    @staticmethod
+    async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
+        response = _json_error(413, "payload_too_large", "Corpo grande demais")
+        await response(scope, receive, send)

@@ -25,6 +25,7 @@ from velkgram.accounts.services.telegram_chat import (
     parse_chat_id,
 )
 from velkgram.shared.api_errors import ApiError
+from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
 
 _NOT_FOUND = "Usuário não encontrado"
@@ -53,7 +54,8 @@ def build_users_router(
     router = APIRouter(tags=["users"], dependencies=[Depends(admin_user)])
 
     def existing(repo: UserRepository, raw_id: str) -> User:
-        user = repo.get(int(raw_id)) if raw_id.isdigit() and int(raw_id) < 2**63 else None
+        user_id = parse_id(raw_id)
+        user = repo.get(user_id) if user_id is not None else None
         if user is None:
             raise ApiError(404, "not_found", _NOT_FOUND)
         return user

@@ -593,8 +593,15 @@
             "type": "array"
           },
           "newest_cursor": {
-            "title": "Newest Cursor",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Cursor"
           },
           "next_cursor": {
             "anyOf": [
@@ -1947,6 +1954,7 @@
           },
           "excluded_terms": {
             "items": {
+              "maxLength": 200,
               "type": "string"
             },
             "maxItems": 50,
@@ -1965,6 +1973,7 @@
           },
           "required_terms": {
             "items": {
+              "maxLength": 200,
               "type": "string"
             },
             "maxItems": 50,
@@ -2146,6 +2155,57 @@
           "recent_prices_cents"
         ],
         "title": "WishStatsOut",
+        "type": "object"
+      },
+      "WishUpdateIn": {
+        "description": "Leaving `enabled` out keeps the wish as it is (a paused wish stays paused).",
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "excluded_terms": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Excluded Terms",
+            "type": "array"
+          },
+          "max_price_cents": {
+            "maximum": 4.611686018427388e+18,
+            "title": "Max Price Cents",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "required_terms": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Required Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "required_terms",
+          "max_price_cents"
+        ],
+        "title": "WishUpdateIn",
         "type": "object"
       }
     }
@@ -2433,6 +2493,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 200,
               "title": "Q",
               "type": "string"
             }
@@ -2569,6 +2630,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 200,
               "title": "Q",
               "type": "string"
             }
@@ -2793,6 +2855,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 200,
               "title": "Q",
               "type": "string"
             }
@@ -2973,6 +3036,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 200,
               "title": "Q",
               "type": "string"
             }
@@ -3559,7 +3623,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WishIn"
+                "$ref": "#/components/schemas/WishUpdateIn"
               }
             }
           },
