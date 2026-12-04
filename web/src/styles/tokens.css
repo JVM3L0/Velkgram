@@ -1,0 +1,96 @@
+/*
+ * Colour roles of the Velk brand, copied from velkgram/apps/web/static/velkgram.css (the Jinja
+ * app). One set of light-dark() pairs: ink and paper neutrals and pastels, sky blue as Velkgram's
+ * colour. On light, text roles are darkened for AA and only containers are pastel.
+ * Themes: no data-theme follows the system; claro, escuro and oled force one.
+ */
+:root {
+  color-scheme: light dark;
+  --primary: light-dark(#1f5f85, #a9d8f5);
+  --on-primary: light-dark(#ffffff, #1b1a1e);
+  --primary-container: light-dark(#a9d8f5, #2c4a5e);
+  --on-primary-container: light-dark(#1b1a1e, #dcf0fc);
+  --secondary: light-dark(#5b478f, #cbbaf2);
+  --on-secondary: light-dark(#ffffff, #1b1a1e);
+  --secondary-container: light-dark(#cbbaf2, #453a5e);
+  --on-secondary-container: light-dark(#1b1a1e, #e7defa);
+  --tertiary: light-dark(#2c6641, #a8e0b7);
+  --on-tertiary: light-dark(#ffffff, #1b1a1e);
+  --tertiary-container: light-dark(#a8e0b7, #2f4a38);
+  --on-tertiary-container: light-dark(#1b1a1e, #d6f2de);
+  --error: light-dark(#a3333d, #f2a0a0);
+  --on-error: light-dark(#ffffff, #1b1a1e);
+  --error-container: light-dark(#f2a0a0, #5c3032);
+  --on-error-container: light-dark(#1b1a1e, #fcdada);
+  --success: light-dark(#2c6641, #a8e0b7);
+  --warning: light-dark(#8c431b, #f8bfa0);
+  --amber: light-dark(#715500, #f7d78a);
+  --amber-fill: light-dark(#8f6d00, #f7d78a);
+  --background: light-dark(#f6f4f1, #1b1a1e);
+  --on-background: light-dark(#1b1a1e, #f6f4f1);
+  --surface: light-dark(#f6f4f1, #1b1a1e);
+  --on-surface: light-dark(#1b1a1e, #f6f4f1);
+  --surface-variant: light-dark(#ece9e5, #34323a);
+  --on-surface-variant: light-dark(#55525c, #c3c0ca);
+  --outline: light-dark(#7c7884, #8f8b97);
+  --outline-variant: light-dark(#c9c5cd, #4a4751);
+  --shadow: light-dark(#000000, #000000);
+  --scrim: light-dark(#000000, #000000);
+  --inverse-surface: light-dark(#28262d, #f6f4f1);
+  --inverse-on-surface: light-dark(#f6f4f1, #1b1a1e);
+  --inverse-primary: light-dark(#a9d8f5, #1f5f85);
+  --surface-dim: light-dark(#e4e1dd, #151418);
+  --surface-bright: light-dark(#ffffff, #3a3841);
+  --surface-container-lowest: light-dark(#ffffff, #151418);
+  --surface-container-low: light-dark(#ffffff, #222126);
+  --surface-container: light-dark(#efece8, #28262d);
+  --surface-container-high: light-dark(#e8e5e1, #323038);
+  --surface-container-highest: light-dark(#e0dcd8, #3c3a43);
+  --elev-a: light-dark(rgb(27 26 30 / 0.14), transparent);
+  --elev-b: light-dark(rgb(27 26 30 / 0.08), transparent);
+}
+:root[data-theme="claro"] { color-scheme: light; }
+:root[data-theme="escuro"] { color-scheme: dark; }
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --background: #000000;
+  --surface: #000000;
+  --surface-container-lowest: #000000;
+  --surface-container-low: #0d0d0f;
+  --surface-container: #151418;
+}
+
+/* Shape: the Material 3 corner scale. */
+:root {
+  --shape-none: 0;
+  --shape-xs: 4px;
+  --shape-sm: 8px;
+  --shape-md: 12px;
+  --shape-lg: 16px;
+  --shape-lg-inc: 20px;
+  --shape-xl: 28px;
+  --shape-xl-inc: 32px;
+  --shape-2xl: 48px;
+  --shape-full: 9999px;
+}
+
+/* Type: the Material 3 scale (sizes in rem). */
+:root {
+  --font: "Google Sans Flex", system-ui, sans-serif;
+  --type-display-lg: 3.5625rem;
+  --type-display-md: 2.8125rem;
+  --type-display-sm: 2.25rem;
+  --type-headline-lg: 2rem;
+  --type-headline-md: 1.75rem;
+  --type-headline-sm: 1.5rem;
+  --type-title-lg: 1.375rem;
+  --type-title-md: 1rem;
+  --type-title-sm: 0.875rem;
+  --type-body-lg: 1rem;
+  --type-body-md: 0.875rem;
+  --type-body-sm: 0.75rem;
+  --type-label-lg: 0.875rem;
+  --type-label-md: 0.75rem;
+  --weight-regular: 400;
+  --weight-emphasized: 600;
+}
