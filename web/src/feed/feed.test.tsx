@@ -10,7 +10,7 @@ afterEach(() => {
 
 const base = { ...FEED_STUBS, "GET /me": () => json(ME) };
 
-test("the feed renders the Jinja card with its ids kept as strings", async () => {
+test("the feed renders the old pages card with its ids kept as strings", async () => {
   mockApi({
     ...base,
     "GET /offers": () =>
@@ -39,7 +39,7 @@ test("the feed renders the Jinja card with its ids kept as strings", async () =>
   expect(screen.getByText("Fim da lista")).toBeInTheDocument();
 });
 
-test("the shell carries the Jinja rail, tabs and title", async () => {
+test("the shell carries the old pages rail, tabs and title", async () => {
   mockApi(base);
   renderApp("/");
   await screen.findByLabelText("Buscar ofertas");

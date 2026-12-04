@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.offers.adapters._queries_helpers import offer
-from tests.offers.web.test_coupons_ui import NOW, _client, _coupon, _product
+from tests.offers.api.support_coupons import NOW, _client, _coupon, _product
 from velkgram.offers.domain.models import CouponTier
 
 AOC = 'Monitor Gamer Curvo Aoc Gaming U34g4c 34" Wqhd 180Hz'

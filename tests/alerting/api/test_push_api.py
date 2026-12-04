@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.apps.web.test_push import FCM, KEYS, _ana, _client, _rows, _seed
+from tests.alerting.api.support_push import FCM, KEYS, _ana, _client, _rows, _seed
 from tests.fakes.push_sender import FakePushSender
 from velkgram.alerting.ports.push_sender import PushFailed
 from velkgram.apps.web.api_support import CSRF_HEADER, CSRF_VALUE

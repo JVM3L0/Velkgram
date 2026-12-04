@@ -1,5 +1,5 @@
-/* The look is the Jinja app's: Beer CSS (stylesheet only) and velkgram.css, copied by
-   `pnpm sync:assets`. This file only adds what the React screens need on top. */
-@import "./jinja/beer.min.css";
-@import "./jinja/velkgram.css";
+/* The look: Beer CSS (stylesheet only) and velkgram.css (the app's own tokens and components),
+   then what the React screens add on top. */
+@import "./base/beer.min.css";
+@import "./base/velkgram.css";
 @import "./app.css";

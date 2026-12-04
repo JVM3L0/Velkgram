@@ -21,7 +21,7 @@ interface Props {
 }
 
 /**
- * The Jinja page's filter bar and panel. The panel is a modal bottom sheet on compact screens
+ * The old page's filter bar and panel. The panel is a modal bottom sheet on compact screens
  * and an inline block from 600 px (the stylesheet decides); either way a change applies at once.
  */
 export function FiltersForm({ filters, options, view, search, onSearch, onChange, onView }: Props) {

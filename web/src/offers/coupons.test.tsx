@@ -92,7 +92,7 @@ test("a multi-tier coupon lists its tiers with their codes and the loose ones ap
   expect(loose.closest(".coupon-tiers")).toBeNull();
 });
 
-test("the tier helpers follow the Jinja rules", () => {
+test("the tier helpers follow the old pages rules", () => {
   const cash = { discount: "R$ 30 OFF", min_cents: null, cap_cents: null, codes: [] };
   const pct = { discount: "50% OFF", min_cents: null, cap_cents: null, codes: [] };
   expect(bestTier([pct, cash])).toBe(cash); // cash beats a bigger percentage

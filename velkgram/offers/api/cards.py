@@ -1,11 +1,11 @@
 """Maps an `OfferCard` to its JSON model: the one place a card's public shape is decided."""
 
+from velkgram.offers.api.format import card_image, safe_href
 from velkgram.offers.api.schemas import CouponTierOut, OfferCardOut, PeerOut
 from velkgram.offers.domain.coupon import coupon_title
 from velkgram.offers.domain.models import OfferKind
 from velkgram.offers.domain.title import STORE_TITLES
 from velkgram.offers.ports.queries import OfferCard, StorePrice
-from velkgram.offers.web.format import card_image, safe_href
 
 
 def card_out(

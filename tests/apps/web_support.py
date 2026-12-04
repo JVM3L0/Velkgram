@@ -14,6 +14,14 @@ from velkgram.shared.migrate import apply_migrations
 from velkgram.shared.ports import Clock
 
 PASSWORD = "secret"
+CSRF = {"X-Requested-With": "velkgram"}
+
+
+def api_login(client: TestClient, username: str, password: str):  # type: ignore[no-untyped-def]
+    """Logs `client` in through the JSON API; returns the response (200 on success)."""
+    return client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}, headers=CSRF
+    )
 
 
 class FakeTestSender:
@@ -51,7 +59,7 @@ def make_client(tmp_path: Path, *, login: bool = True, clock: Clock | None = Non
         create_app(settings, clock=clock, tester=FakeTestSender()), follow_redirects=False
     )
     if login:
-        client.post("/login", data={"username": "admin", "password": PASSWORD})
+        api_login(client, "admin", PASSWORD)
     return client
 
 
@@ -75,8 +83,7 @@ def make_user_client(
     finally:
         conn.close()
     client = TestClient(create_app(settings, tester=FakeTestSender()), follow_redirects=False)
-    response = client.post("/login", data={"username": username, "password": password})
-    assert response.status_code == 303
+    assert api_login(client, username, password).status_code == 200
     return client
 
 
@@ -89,3 +96,6 @@ def sender_of(client: TestClient) -> FakeTestSender:
     sender = cast(FastAPI, client.app).state.tester
     assert isinstance(sender, FakeTestSender)
     return sender
+
+
+login = api_login  # the name tests import; `make_client` has a `login` parameter of its own

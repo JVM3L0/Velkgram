@@ -8,7 +8,7 @@ export function liveLabel(count: number, capped: boolean): string {
   return count === 1 && !capped ? "1 oferta nova" : `${shown} ofertas novas`;
 }
 
-/** The Jinja page's pill: offers arrived after the list was loaded; the tap shows them. */
+/** The old page's pill: offers arrived after the list was loaded; the tap shows them. */
 export function LivePill({ count, capped, onShow }: { count: number; capped: boolean; onShow: () => void }) {
   const { transition, distance } = useMotion();
   return (

@@ -1,6 +1,7 @@
 """`/wishes/{id}/product|matches|history`: a wish's price history and its retroactive search."""
 
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 
 from velkgram.accounts import User
 from velkgram.offers.api.cards import card_out
+from velkgram.offers.api.chart import price_chart_responsive
 from velkgram.offers.api.cursor import encode_cursor, parse_cursor
 from velkgram.offers.api.schemas import (
     InsightOut,
@@ -22,8 +24,6 @@ from velkgram.offers.api.schemas import (
 from velkgram.offers.domain.insight import PriceVerdict, price_insight
 from velkgram.offers.domain.models import MatchSource, RetroStatus
 from velkgram.offers.ports.queries import FeedCursor, MatchCard, OfferQueries
-from velkgram.offers.web.chart import price_chart_responsive
-from velkgram.offers.web.router import WishInfo
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.api_ids import parse_id
 from velkgram.shared.db import Database
@@ -39,6 +39,19 @@ _VERDICTS: dict[PriceVerdict, Literal["below", "average", "above", "unknown"]] =
 _ACTIVE_COUPON_HOURS = 24
 _PAGE = 30
 _MAX_PAGE = 100
+
+
+@dataclass(frozen=True, slots=True)
+class WishInfo:
+    """The wish fields this API needs, injected so offers never imports wishlist."""
+
+    id: int
+    name: str
+    required_terms: tuple[str, ...]
+    excluded_terms: tuple[str, ...]
+    max_price_cents: int
+    enabled: bool
+    user_id: int = 1  # owner: the wish's pages open only for them
 
 
 def build_wish_history_router(

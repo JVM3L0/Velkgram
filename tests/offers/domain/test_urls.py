@@ -1,5 +1,6 @@
 import pytest
 
+from velkgram.offers.api.format import safe_href
 from velkgram.offers.domain.product_url import product_url, real_product_url
 from velkgram.offers.domain.urls import (
     host_of,
@@ -7,7 +8,6 @@ from velkgram.offers.domain.urls import (
     is_safe_url,
     strip_query,
 )
-from velkgram.offers.web.format import safe_href
 
 
 @pytest.mark.parametrize(

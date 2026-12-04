@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useMotion } from "../motion/useMotion";
 
-const SCREENS = 2; // shown after about two screens of scrolling, as on the Jinja pages
+const SCREENS = 2; // shown after about two screens of scrolling, as on the old server-rendered pages
 
 /** "Voltar ao topo": pops in on the fast spatial spring once the user is far down the list. */
 export function ToTop() {

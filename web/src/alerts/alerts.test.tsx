@@ -31,7 +31,7 @@ function alert(over: Record<string, unknown> = {}) {
   };
 }
 
-test("an alert renders with its status, price, latency and links as the Jinja card", async () => {
+test("an alert renders with its status, price, latency and links as the old pages card", async () => {
   mockApi({
     ...base,
     "GET /alerts": () => json({ items: [alert()], next_cursor: null }),

@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event
 
-from tests.apps.web_support import PASSWORD, FakeTestSender
+from tests.apps.web_support import PASSWORD, FakeTestSender, login
 from tests.offers.adapters._queries_helpers import offer
 from velkgram.apps.storage import offer_repo
 from velkgram.apps.web.auth import hash_password
@@ -23,9 +23,7 @@ def _client(pg_engine: Engine, tmp_path: Path) -> TestClient:
         web_secret_key="test-secret-key",
     )
     client = TestClient(create_app(settings, tester=FakeTestSender()), follow_redirects=False)
-    assert (
-        client.post("/login", data={"username": "admin", "password": PASSWORD}).status_code == 303
-    )
+    assert login(client, "admin", PASSWORD).status_code == 200
     return client
 
 

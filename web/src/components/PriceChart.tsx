@@ -11,7 +11,7 @@ interface Parts {
 
 /**
  * The price chart the API builds (`chart_svg`: three sizes of one SVG, the stylesheet shows one),
- * with the hover/touch readout of the Jinja pages: a guide line, a dot and a tip with the date and
+ * with the hover/touch readout of the old server-rendered pages: a guide line, a dot and a tip with the date and
  * the price of the nearest point. The SVG is server-made with every text escaped, so it is inlined.
  */
 export function PriceChart({ svg }: { svg: string }) {

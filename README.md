@@ -124,7 +124,7 @@ uv run velkgram report                                                   # usage
 
 - **Feed (`/`):** the offers catalog with search, filters and infinite scroll. "Acompanhar" opens a new wish pre-filled from the offer.
 - **Product page (`/wishes/{id}`):** stats, price chart (30 days, 90 days or all), matches and the retroactive status of the wish.
-- **Wishes, channels, alerts, status and login** use Beer CSS 5.0.3 (Material 3 Expressive, self-hosted with a subset icon font). The theme menu offers system, dark and light (the Velk brand palette, sky blue as the app colour); the font is Google Sans Flex, self-hosted.
+- **The interface** is the React front in `web/` (see below), built on Beer CSS 5.0.3 (stylesheet only) with the Velk brand palette (sky blue as the app colour) and the Google Sans Flex font, all self-hosted. The theme menu offers system, dark and light. The backend serves its build (`WEB_DIST_DIR`, default `web/dist`) at the site root, under the JSON API (`/api/v1`).
 
 > The usage report only sees message text from the last `RETENTION_DAYS`, because older text is purged. Token-cost numbers for older dates undercount.
 
@@ -176,12 +176,13 @@ Notes:
 
 ## React front (`web/`)
 
-A React app that consumes `/api/v1`; the Jinja pages stay until each screen is replaced. It is
-served at `/app` when `web/dist` exists (the Docker image builds it in a Node stage).
+The whole interface: a React app that consumes `/api/v1` (the server-rendered pages are gone). The
+backend serves its build from `WEB_DIST_DIR` (default `web/dist`) at the site root; the Docker image
+builds it in a Node stage and copies it to `/app/web/dist`.
 
 ```bash
 cd web && pnpm install
-pnpm dev                       # http://localhost:5173/app/, proxies /api and /img to :8000
+pnpm dev                       # http://localhost:5173/, proxies /api and /img to :8000
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm e2e                       # Playwright against a seeded real backend (needs `uv sync`)
 ```
@@ -191,9 +192,9 @@ Telegram, no network):
 
 ```bash
 cd web && pnpm build && cd ..
-uv run python -m tests.e2e_front.server web/dist        # http://127.0.0.1:8765/app/  (admin / secret)
+uv run python -m tests.e2e_front.server web/dist        # http://127.0.0.1:8765/  (admin / secret)
 # live reload while editing the front, in another terminal:
-cd web && VELKGRAM_BACKEND=http://127.0.0.1:8765 pnpm dev   # http://localhost:5173/app/
+cd web && VELKGRAM_BACKEND=http://127.0.0.1:8765 pnpm dev   # http://localhost:5173/
 ```
 
 Types come from `web/openapi.json` (`pnpm gen:api`; `uv run python -m velkgram.apps.openapi_dump`
@@ -218,7 +219,7 @@ docker compose run --rm collector velkgram report   # usage report
 
 ## Railway
 
-Railway volumes attach to a single service and the processes share one SQLite file, so everything runs in **one service**: `velkgram serve` migrates, then supervises the collector and the web UI (if one dies, both stop and Railway restarts the container). The link enricher runs as a thread of the collector: a live offer with a link publishes `OfferCreated` after the alert, which wakes the enricher at once. `velkgram enrich` remains for manual or `--once` runs; do not leave a long-running one next to a live collector, since two enrichers do not share the 2 s per-host request gap. `railway.toml` already sets the Dockerfile build, the start command, the `/login` healthcheck and the restart policy.
+Railway volumes attach to a single service and the processes share one SQLite file, so everything runs in **one service**: `velkgram serve` migrates, then supervises the collector and the web UI (if one dies, both stop and Railway restarts the container). The link enricher runs as a thread of the collector: a live offer with a link publishes `OfferCreated` after the alert, which wakes the enricher at once. `velkgram enrich` remains for manual or `--once` runs; do not leave a long-running one next to a live collector, since two enrichers do not share the 2 s per-host request gap. `railway.toml` already sets the Dockerfile build, the start command, the `/healthz` healthcheck and the restart policy.
 
 1. Push the repo to GitHub and create a Railway project from it (one service).
 2. Add a **volume** to the service mounted at `/app/data`.

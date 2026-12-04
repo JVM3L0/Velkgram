@@ -1,6 +1,6 @@
 """What a product page shows, as data: the price series, the stats and one row per store.
 
-Shared by the Jinja page and the JSON API, so both read the same numbers.
+Shared by the product and the wish-history API, so both read the same numbers.
 """
 
 from collections.abc import Sequence

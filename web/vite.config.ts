@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 const backend = process.env.VELKGRAM_BACKEND ?? "http://localhost:8000";
 
 export default defineConfig({
-  base: "/app/",
+  base: "/",
   plugins: [react()],
   server: { proxy: { "/api": backend, "/img": backend } },
   test: {

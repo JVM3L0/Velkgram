@@ -1,6 +1,6 @@
 import type { CouponFilters } from "./hooks";
 
-/** The coupon filters live in the URL as on the Jinja page: `q`, `loja` (repeated), `ativos`. */
+/** The coupon filters live in the URL as on the old page: `q`, `loja` (repeated), `ativos`. */
 export function parseCouponFilters(params: URLSearchParams): CouponFilters {
   const flags = params.getAll("ativos");
   return {

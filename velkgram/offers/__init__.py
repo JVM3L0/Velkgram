@@ -26,7 +26,6 @@ from velkgram.offers.services.enrich import LinkEnricher
 from velkgram.offers.services.rebuild import rebuild_offers
 from velkgram.offers.services.retention import purge_offer_text_before
 from velkgram.offers.services.retro_match import RetroMatcher
-from velkgram.offers.web.chart import sparkline_svg
 
 __all__ = [
     "ActiveCouponView",
@@ -56,7 +55,6 @@ __all__ = [
     "classify_message",
     "purge_offer_text_before",
     "rebuild_offers",
-    "sparkline_svg",
     "split_title",
     "store_title",
 ]

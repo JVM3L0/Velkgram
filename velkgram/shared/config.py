@@ -21,6 +21,7 @@ class Settings:
     web_secret_key: str | None = None
     web_https_only: bool = False
     web_api_docs: bool = False  # serves /api/v1/docs (Swagger UI); off in production
+    web_dist: Path | None = None  # the built React front to serve; unset: none is served
     vapid_private_key: str | None = None
     vapid_public_key: str | None = None
     vapid_subject: str | None = None  # `mailto:` or `https:` contact for push services
@@ -177,6 +178,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         web_secret_key=env.get("WEB_SECRET_KEY") or None,
         web_https_only=_value(env, "WEB_HTTPS_ONLY", "").lower() in ("1", "true", "yes"),
         web_api_docs=_value(env, "WEB_API_DOCS", "").lower() in ("1", "true", "yes"),
+        web_dist=Path(_value(env, "WEB_DIST_DIR", "") or "web/dist"),
         vapid_private_key=_value(env, "VAPID_PRIVATE_KEY", "") or None,
         vapid_public_key=_value(env, "VAPID_PUBLIC_KEY", "") or None,
         vapid_subject=_value(env, "VAPID_SUBJECT", "") or None,

@@ -24,7 +24,7 @@ const STATUS_PT: Record<Alert["status"], string> = {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** `DD/MM/YYYY HH:MM` in the browser's time zone, as the Jinja page printed it. */
+/** `DD/MM/YYYY HH:MM` in the browser's time zone, as the old page printed it. */
 export function formatWhen(at: Date): string {
   return `${pad(at.getDate())}/${pad(at.getMonth() + 1)}/${at.getFullYear()} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
@@ -35,7 +35,7 @@ interface Props {
   stagger: number | null;
 }
 
-/** One alert of the history, with the Jinja card's markup and classes. */
+/** One alert of the history, with the old card's markup and classes. */
 export function AlertCard({ alert: a, stagger }: Props) {
   const { transition, distance } = useMotion();
   const delay = stagger === null ? 0 : Math.min(stagger, STAGGER_MAX) * STAGGER_S;

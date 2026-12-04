@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from velkgram.accounts import User
 from velkgram.ingestion import IngestionQueries
+from velkgram.ingestion.api.banner import HEARTBEAT_STALE_AFTER, collector_banner
 from velkgram.ingestion.api.schemas import (
     BannerOut,
     BotOut,
@@ -17,8 +18,6 @@ from velkgram.ingestion.api.schemas import (
     FailureOut,
     SystemStatusOut,
 )
-from velkgram.ingestion.web.banner import collector_banner
-from velkgram.ingestion.web.router import HEARTBEAT_STALE_AFTER
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 

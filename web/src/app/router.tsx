@@ -13,7 +13,7 @@ import { profileRoutes } from "../routes/profile";
 import { wishRoutes } from "../routes/wishes";
 
 /**
- * Every screen, at the paths the Jinja pages had (bookmarks keep working). A `handle.title` names
+ * Every screen, at the paths the old server-rendered pages had (bookmarks keep working). A `handle.title` names
  * the page in the app bar on compact screens. Each group of screens lives in `src/routes/`.
  */
 export const routes: RouteObject[] = [
@@ -37,4 +37,4 @@ export const routes: RouteObject[] = [
   },
 ];
 
-export const router = () => createBrowserRouter(routes, { basename: "/app" });
+export const router = () => createBrowserRouter(routes);

@@ -4,8 +4,8 @@ import base64
 import binascii
 from datetime import UTC, datetime, timedelta
 
+from velkgram.offers.api.format import SQLITE_MAX_INT
 from velkgram.offers.ports.queries import FeedCursor
-from velkgram.offers.web.format import SQLITE_MAX_INT
 from velkgram.shared.api_errors import ApiError
 
 _RENDER_MARGIN = timedelta(seconds=60)

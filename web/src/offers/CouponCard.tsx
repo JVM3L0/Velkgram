@@ -69,7 +69,7 @@ function Codes({ codes }: { codes: readonly string[] }) {
   );
 }
 
-/** One coupon, with the Jinja card's markup and classes; the motion is this app's. */
+/** One coupon, with the old card's markup and classes; the motion is this app's. */
 export function CouponCard({ card, now, stagger }: { card: OfferCard; now: Date; stagger: number | null }) {
   const { transition, distance } = useMotion();
   const delay = stagger === null ? 0 : Math.min(stagger, STAGGER_MAX) * STAGGER_S;

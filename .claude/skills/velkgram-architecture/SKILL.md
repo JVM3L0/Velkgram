@@ -21,7 +21,6 @@ velkgram/
     ports/        typing.Protocol contracts the services need
     services/     use cases; depend on own domain + ports + shared only
     adapters/     sqlite/, telethon/, notify_*.py … implement ports
-    web/          FastAPI router + Jinja templates for this module's pages
     api/          FastAPI router + Pydantic schemas for this module's `/api/v1` endpoints (JSON)
     migrations/   NNN_description.sql, owned by this module
   apps/          composition roots: collector/main.py, web/main.py, cli.py
@@ -37,7 +36,6 @@ velkgram/
 | SQL, Telethon, HTTP, filesystem | `<module>/adapters/<tech>/` |
 | An event another module reacts to | a frozen dataclass in `shared/events.py` |
 | Choosing which adapter to use | `apps/*` only |
-| A page | `<module>/web/` of the module that **owns the data** |
 | A screen of the React front | `web/src/` (no Python import; only `web/openapi.json` links it to the backend) |
 | A JSON endpoint under `/api/v1` | `<module>/api/` (router + `schemas.py`) of the module that owns the data; mounted in `apps/web/main.py`; errors raise `shared.api_errors.ApiError`; Telegram ids are strings; run `uv run python -m velkgram.apps.openapi_dump` to refresh `web/openapi.json` |
 

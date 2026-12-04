@@ -55,7 +55,7 @@ def _refs(node: Any) -> set[str]:
 
 
 def api_schema(app: FastAPI) -> dict[str, Any]:
-    """The OpenAPI document of `/api/v1` only, without the Jinja pages and their form bodies."""
+    """The OpenAPI document of `/api/v1` only, without the front and the picture route."""
     full = app.openapi()
     paths = {p: ops for p, ops in full["paths"].items() if p.startswith(API_PREFIX + "/")}
     available: dict[str, Any] = full.get("components", {}).get("schemas", {})

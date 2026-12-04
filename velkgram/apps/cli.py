@@ -45,11 +45,11 @@ from velkgram.offers.adapters.http.fetcher import HttpxFetcher, configure_fetch_
 from velkgram.offers.adapters.http.image_downloader import HttpxImageDownloader
 from velkgram.offers.adapters.ingestion_api import IngestionApiMessageSource
 from velkgram.offers.adapters.wishlist_api import WishlistApiWishReader
+from velkgram.offers.api.format import brl
 from velkgram.offers.ports.fetcher import Fetcher
 from velkgram.offers.ports.image_files import ImageDownloader
 from velkgram.offers.ports.post_images import ChannelPages
 from velkgram.offers.ports.queries import FeedFilter
-from velkgram.offers.web.format import brl
 from velkgram.reporting.adapters.alerting_api import AlertingAlertStats, price_extractor
 from velkgram.reporting.adapters.ingestion_api import IngestionMessageStats
 from velkgram.reporting.services.metrics import build_report

@@ -8,7 +8,9 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query
 
 from velkgram.offers.api.cards import card_out
+from velkgram.offers.api.chart import price_chart_responsive
 from velkgram.offers.api.cursor import encode_cursor, parse_cursor, render_cursor, require_cursor
+from velkgram.offers.api.format import safe_href
 from velkgram.offers.api.schemas import (
     ChannelOption,
     FeedOut,
@@ -33,8 +35,6 @@ from velkgram.offers.ports.queries import (
     OfferQueries,
 )
 from velkgram.offers.services.product_page import product_series, store_summaries
-from velkgram.offers.web.chart import price_chart_responsive
-from velkgram.offers.web.format import safe_href
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.api_ids import MAX_ID, parse_id
 from velkgram.shared.db import Database

@@ -79,9 +79,11 @@ def test_me_reports_the_user_theme_and_push_availability(tmp_path: Path) -> None
     assert body["push_available"] is False
 
 
-def test_an_unknown_theme_cookie_reads_as_system(tmp_path: Path) -> None:
+def test_a_retired_theme_reads_as_its_nearest_and_an_unknown_one_as_system(tmp_path: Path) -> None:
     client = make_client(tmp_path)
     client.cookies.set("theme", "mocha")
+    assert client.get("/api/v1/me").json()["theme"] == "dark"
+    client.cookies.set("theme", "neon")
     assert client.get("/api/v1/me").json()["theme"] == "system"
 
 
@@ -105,11 +107,11 @@ def test_the_docs_are_off_by_default(tmp_path: Path) -> None:
 def test_the_docs_are_served_when_enabled(tmp_path: Path) -> None:
     from dataclasses import replace
 
-    from tests.apps.web_support import make_settings
+    from tests.apps.web_support import api_login, make_settings
     from velkgram.apps.web.main import create_app
 
     make_client(tmp_path, login=False)  # migrates the database
     client = TestClient(create_app(replace(make_settings(tmp_path), web_api_docs=True)))
-    client.post("/login", data={"username": "admin", "password": PASSWORD})
+    api_login(client, "admin", PASSWORD)
     r = client.get("/api/v1/docs")
     assert r.status_code == 200 and "swagger" in r.text.lower()

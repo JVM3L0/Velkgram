@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.apps.web_support import make_user_client
-from tests.offers.web.test_product_page import _LIVE, _RETRO, _client, _db, _seed
+from tests.offers.api.support_product import _LIVE, _RETRO, _client, _db, _seed
 from velkgram.apps.web.api_support import CSRF_HEADER, CSRF_VALUE
 from velkgram.offers.domain.models import RetroStatus
 

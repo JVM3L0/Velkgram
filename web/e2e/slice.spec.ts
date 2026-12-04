@@ -16,7 +16,7 @@ async function login(page: Page) {
 
 test("an anonymous visit lands on the login, and a wrong password is explained", async ({ page }) => {
   await page.goto("");
-  await expect(page).toHaveURL(/\/app\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Usuário", { exact: true }).fill("admin");
   await page.getByLabel("Senha", { exact: true }).fill("errada");
   await page.getByRole("button", { name: "Entrar" }).click();
@@ -91,14 +91,14 @@ test("login, the feed, a filter and the new-offers banner", async ({ page, reque
   test.setTimeout(90_000); // the banner waits for the 30 s poll
   await login(page);
   const cards = page.locator("article[data-message-id]");
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(14);
   await expect(page.getByText("R$ 1.899,00")).toBeVisible();
 
   await page.getByLabel("Buscar ofertas").fill("ssd");
-  await expect(cards).toHaveCount(1);
+  await expect(cards).toHaveCount(7); // the "SSD Kingston" offers
   await expect(page).toHaveURL(/q=ssd/);
   await page.getByLabel("Buscar ofertas").fill("");
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(14);
 
   const before = await request.post("http://127.0.0.1:8765/__e2e/offer", {
     headers: { "X-Requested-With": "velkgram" },
@@ -154,7 +154,7 @@ for (const vp of VIEWPORTS) {
 }
 
 test("reduced motion shows the feed without travel", async ({ browser }) => {
-  const context = await browser.newContext({ reducedMotion: "reduce", baseURL: "http://127.0.0.1:8765/app/" });
+  const context = await browser.newContext({ reducedMotion: "reduce", baseURL: "http://127.0.0.1:8765/" });
   const page = await context.newPage();
   await login(page);
   const first = page.locator("article[data-message-id]").first();

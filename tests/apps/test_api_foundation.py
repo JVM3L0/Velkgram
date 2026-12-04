@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from tests.apps.web_support import PASSWORD, make_client, make_user_client
+from tests.apps.web_support import PASSWORD, login, make_client, make_user_client
 from velkgram.accounts import User
 from velkgram.apps.web.api import API_PREFIX, build_api_router
 from velkgram.apps.web.api_support import (
@@ -59,8 +59,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
 
 def _logged(client: TestClient) -> TestClient:
-    r = client.post("/login", data={"username": "admin", "password": PASSWORD})
-    assert r.status_code == 303
+    assert login(client, "admin", PASSWORD).status_code == 200
     return client
 
 
@@ -158,11 +157,6 @@ def test_an_api_error_carries_code_message_and_fields(client: TestClient) -> Non
 def test_an_unknown_api_path_is_a_json_404(client: TestClient) -> None:
     r = _logged(client).get("/api/v1/nope")
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
-
-
-def test_the_pages_keep_their_own_error_handling(client: TestClient) -> None:
-    r = client.get("/wishes")  # not logged in: the page redirects, it is not a JSON error
-    assert r.status_code == 303 and r.headers["location"] == "/login"
 
 
 def test_a_chunked_body_over_the_cap_is_refused_while_it_is_read(client: TestClient) -> None:

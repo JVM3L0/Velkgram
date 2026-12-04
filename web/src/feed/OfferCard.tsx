@@ -30,7 +30,7 @@ function followHref(card: Card): string {
   return `/wishes/new?${params}`;
 }
 
-/** One offer, with the Jinja card's markup and classes; the motion is this app's. */
+/** One offer, with the old card's markup and classes; the motion is this app's. */
 export function OfferCard({ card, now, stagger }: Props) {
   const { transition, distance } = useMotion();
   const delay = stagger === null ? 0 : Math.min(stagger, STAGGER_MAX) * STAGGER_S;

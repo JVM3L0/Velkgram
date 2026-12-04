@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from tests.apps.web_support import make_client, make_settings, make_user_client
 from tests.fakes.clock import FakeClock
-from tests.ingestion.web.test_status_router import NOW, _channel, _heartbeat, _iso
+from tests.ingestion.api.support_status import NOW, _channel, _heartbeat, _iso
 from velkgram.shared.db import connect
 
 

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.alerting.web.test_alert_router import CHANNEL, NOW, _client, _iso, _seed
-from tests.alerting.web.test_alert_router_users import _seed as seed_two_users
+from tests.alerting.api.support_alerts import CHANNEL, NOW, _client, _iso, _seed
+from tests.alerting.api.support_alerts_users import _seed as seed_two_users
 from tests.apps.web_support import make_client, make_settings, make_user_client
 from velkgram.shared.db import connect
 

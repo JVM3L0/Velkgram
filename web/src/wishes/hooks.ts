@@ -94,7 +94,7 @@ export function useMatches(id: string | undefined) {
 
 /**
  * The retroactive search of a wish. Polls every 2 s while it runs; when a poll sees it finish the
- * chart and the matches are fetched again (the Jinja page's `retro-done`).
+ * chart and the matches are fetched again (the old page's `retro-done`).
  */
 export function useRetro(id: string | undefined, initial: Retro | undefined) {
   const client = useQueryClient();

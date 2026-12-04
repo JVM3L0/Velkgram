@@ -11,8 +11,8 @@ from fastapi import APIRouter, Depends, Query
 
 from velkgram.accounts import User
 from velkgram.alerting import Alert, AlertKind, AlertQueries, telegram_link
+from velkgram.alerting.api.presentation import ERROR_NOTES, coupon_codes, offer_pair
 from velkgram.alerting.api.schemas import AlertOut, AlertPageOut
-from velkgram.alerting.web.router import ERROR_NOTES, coupon_codes, offer_pair
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.db import Database
 

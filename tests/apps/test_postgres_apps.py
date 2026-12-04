@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from tests.apps.test_collector_assembly import LIVE_COLLECTORS, RES, _nosleep
-from tests.apps.web_support import PASSWORD, FakeTestSender
+from tests.apps.web_support import CSRF, PASSWORD, FakeTestSender, api_login
 from tests.fakes.clock import FakeClock
 from tests.fakes.messages import NOW, msg
 from tests.fakes.notifier import FakeNotifier
@@ -86,43 +86,55 @@ def web(pg_engine: Engine, tmp_path: Path) -> TestClient:
         web_secret_key="test-secret-key",
     )
     client = TestClient(create_app(settings, tester=FakeTestSender()), follow_redirects=False)
-    response = client.post("/login", data={"username": "admin", "password": PASSWORD})
-    assert response.status_code == 303
+    assert api_login(client, "admin", PASSWORD).status_code == 200
     return client
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/?q=teclado", "/cupons", "/alerts", "/wishes", "/channels", "/status", "/perfil"]
+    "path",
+    [
+        "/api/v1/me",
+        "/api/v1/offers",
+        "/api/v1/offers?q=teclado",
+        "/api/v1/offers/filters",
+        "/api/v1/coupons",
+        "/api/v1/alerts",
+        "/api/v1/wishes",
+        "/api/v1/channels",
+        "/api/v1/system/ingestion",
+        "/api/v1/users",
+    ],
 )
-def test_web_pages_render_on_postgres(web: TestClient, path: str) -> None:
+def test_api_reads_work_on_postgres(web: TestClient, path: str) -> None:
     assert web.get(path).status_code == 200
 
 
-def test_web_wish_and_channel_flows_on_postgres(web: TestClient, pg_engine: Engine) -> None:
+def test_api_wish_flow_on_postgres(web: TestClient, pg_engine: Engine) -> None:
     created = web.post(
-        "/wishes/new",
-        data={
+        "/api/v1/wishes",
+        json={
             "name": "SSD",
-            "required_terms": "ssd",
-            "excluded_terms": "",
-            "max_price": "300,00",
+            "required_terms": ["ssd"],
+            "excluded_terms": [],
+            "max_price_cents": 30000,
+            "enabled": True,
         },
+        headers=CSRF,
     )
-    assert created.status_code == 303
+    assert created.status_code == 201
     assert _count(pg_engine, "wishes", "name = 'SSD'") == 1
     with pg_engine.connect() as conn:
         version = conn.execute(
             text("SELECT version FROM state_versions WHERE name = 'wishlist'")
         ).scalar_one()
     assert version >= 1
-    page = web.get("/wishes")
-    assert page.status_code == 200 and "SSD" in page.text
+    listed = web.get("/api/v1/wishes")
+    assert listed.status_code == 200 and "SSD" in listed.text
 
 
-def test_web_login_rejects_a_wrong_password_on_postgres(web: TestClient) -> None:
+def test_login_rejects_a_wrong_password_on_postgres(web: TestClient) -> None:
     other = TestClient(web.app, follow_redirects=False)
-    response = other.post("/login", data={"username": "admin", "password": "wrong"})
-    assert response.status_code != 303 or response.headers["location"] == "/login"
+    assert api_login(other, "admin", "wrong").status_code == 401
 
 
 def test_cli_migrate_creates_the_schema_on_postgres(
@@ -188,5 +200,5 @@ def test_a_real_sql_error_is_not_mistaken_for_an_unmigrated_database() -> None:
 def test_shutdown_disposes_the_postgres_pool(web: TestClient) -> None:
     engine = web.app.state.engine  # type: ignore[attr-defined]
     with web:  # runs the lifespan: startup, then shutdown on exit
-        assert web.get("/login").status_code == 200
+        assert web.get("/api/v1/me").status_code == 200
     assert engine.pool.checkedin() == 0

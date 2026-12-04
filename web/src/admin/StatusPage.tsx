@@ -15,7 +15,7 @@ const FAILURE_PT: Record<string, string> = {
   sent: "enviado",
 };
 
-/** The API carries the banner's kind, not its icon: the same ones the Jinja page picked. */
+/** The API carries the banner's kind, not its icon: the same ones the old page picked. */
 function bannerIcon(status: SystemStatus): string {
   const { kind } = status.banner;
   if (kind === "ok") return "check_circle";
