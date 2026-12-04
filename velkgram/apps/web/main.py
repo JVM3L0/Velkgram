@@ -71,6 +71,7 @@ from velkgram.apps.web.theme import (
 from velkgram.apps.web.throttle import LoginThrottle
 from velkgram.channels.api.router import build_channels_router as build_channels_api_router
 from velkgram.channels.web.router import build_router as build_channels_router
+from velkgram.ingestion.api.router import build_system_router
 from velkgram.ingestion.web.router import build_router as build_status_router
 from velkgram.offers import sparkline_svg
 from velkgram.offers.adapters.fs.image_store import FsImageStore
@@ -546,6 +547,18 @@ def create_app(
             make_repo=channel_repo,
             clock=clock,
             last_messages=_last_messages,
+        )
+    )
+    api.include_router(
+        build_system_router(
+            get_conn=get_conn,
+            admin_user=require_api_admin,
+            make_queries=ingestion_queries,
+            channels=_active_channels,
+            recent_failures=_recent_failures,
+            clock=clock,
+            enrich_status=_enrich_status,
+            notifier_status=_notifier_status,
         )
     )
     app.include_router(api)

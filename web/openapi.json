@@ -56,6 +56,95 @@
         "title": "AdminUserOut",
         "type": "object"
       },
+      "BannerOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ok",
+              "warning",
+              "error"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail"
+        ],
+        "title": "BannerOut",
+        "type": "object"
+      },
+      "BotOut": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "BotOut",
+        "type": "object"
+      },
+      "ChannelActivityOut": {
+        "properties": {
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "silent": {
+            "title": "Silent",
+            "type": "boolean"
+          },
+          "silent_after_hours": {
+            "title": "Silent After Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "last_message_at",
+          "silent",
+          "silent_after_hours"
+        ],
+        "title": "ChannelActivityOut",
+        "type": "object"
+      },
       "ChannelOption": {
         "properties": {
           "id": {
@@ -167,6 +256,57 @@
         "title": "ChannelOut",
         "type": "object"
       },
+      "CollectorOut": {
+        "properties": {
+          "alerts_sent": {
+            "title": "Alerts Sent",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "messages_seen": {
+            "title": "Messages Seen",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "reconnecting",
+              "fatal"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "last_seen_at",
+          "stale",
+          "messages_seen",
+          "alerts_sent"
+        ],
+        "title": "CollectorOut",
+        "type": "object"
+      },
       "CouponTierOut": {
         "properties": {
           "cap_cents": {
@@ -223,6 +363,61 @@
           "enabled"
         ],
         "title": "EnabledIn",
+        "type": "object"
+      },
+      "EnrichOut": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_run_at",
+          "pending",
+          "blocked"
+        ],
+        "title": "EnrichOut",
+        "type": "object"
+      },
+      "FailureOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "wish": {
+            "title": "Wish",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wish",
+          "status",
+          "at"
+        ],
+        "title": "FailureOut",
         "type": "object"
       },
       "FeedOut": {
@@ -1357,6 +1552,65 @@
           "cheapest_now"
         ],
         "title": "StoreRowOut",
+        "type": "object"
+      },
+      "SystemStatusOut": {
+        "properties": {
+          "banner": {
+            "$ref": "#/components/schemas/BannerOut"
+          },
+          "bot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelActivityOut"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "collector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enrich": {
+            "$ref": "#/components/schemas/EnrichOut"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/FailureOut"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "stale_after_seconds": {
+            "title": "Stale After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "banner",
+          "collector",
+          "stale_after_seconds",
+          "channels",
+          "failures",
+          "enrich",
+          "bot"
+        ],
+        "title": "SystemStatusOut",
         "type": "object"
       },
       "TelegramIn": {
@@ -2670,6 +2924,27 @@
         "summary": "Product",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/system/ingestion": {
+      "get": {
+        "operationId": "status_api_v1_system_ingestion_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "system"
         ]
       }
     },
