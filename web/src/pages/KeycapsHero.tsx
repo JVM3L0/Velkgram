@@ -18,8 +18,8 @@ const KEYS = [
 ] as const;
 
 interface Props {
-  /** The key being pressed (typing presses them in turn), or null. */
-  pressed: number | null;
+  /** The keys being held down (typing presses them in turn). */
+  pressed: number[];
   /** A refused login turns the accent key to the error colour for a moment. */
   failed: boolean;
 }
@@ -35,7 +35,7 @@ export function KeycapsHero({ pressed, failed }: Props) {
       {KEYS.map((k, i) => {
         const accent = "accent" in k;
         const colour = accent ? (failed ? ERROR : SKY) : PAPER;
-        const sunk = pressed === i;
+        const sunk = pressed.includes(i);
         return (
           <motion.g
             key={i}

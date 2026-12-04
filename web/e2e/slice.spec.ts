@@ -40,6 +40,35 @@ test("the eye shows the password and a selection does not bring the dots back", 
   expect(hidden === "rgba(0, 0, 0, 0)" || hidden === "transparent").toBe(true);
 });
 
+test("typing takes turns pressing the keycaps", async ({ page }) => {
+  await page.goto("login");
+  await page.waitForTimeout(1500); // the keys have dropped in
+  await page.getByLabel("Usuário", { exact: true }).click();
+  const sunk = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".login-keys g")].map((g) => {
+        const cap = g.querySelectorAll("rect")[1] as SVGElement;
+        return /translate/.test(getComputedStyle(cap).transform) || getComputedStyle(cap).transform !== "none";
+      }),
+    );
+  await page.keyboard.down("a");
+  await page.keyboard.down("b");
+  await page.keyboard.down("c");
+  await page.waitForTimeout(500);
+  expect((await sunk()).filter(Boolean)).toHaveLength(3); // three different keys, not the first one thrice
+  await page.keyboard.up("a");
+  await page.keyboard.up("b");
+  await page.keyboard.up("c");
+  await page.waitForTimeout(500);
+  expect((await sunk()).filter(Boolean)).toHaveLength(0);
+  await page.keyboard.press("d");
+  await page.keyboard.down("e");
+  await page.waitForTimeout(400);
+  const second = await sunk();
+  expect(second.indexOf(true)).toBe(4); // a, b, c took keys 0-2 and d key 3: the turns go on, e takes key 4
+  await page.keyboard.up("e");
+});
+
 test("login, the feed, a filter and the new-offers banner", async ({ page, request }) => {
   test.setTimeout(90_000); // the banner waits for the 30 s poll
   await login(page);

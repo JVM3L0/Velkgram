@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import { type FormEvent, useState } from "react";
+import type React from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { ApiError } from "../api/errors";
@@ -18,7 +19,9 @@ export function Login() {
   const { transition, distance, reduced } = useMotion();
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [pressed, setPressed] = useState<number | null>(null);
+  const [pressed, setPressed] = useState<number[]>([]);
+  const next = useRef(0); // the key the next keystroke presses: they take turns
+  const held = useRef(new Map<string, number>()); // physical key -> hero key it is holding down
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const from = (location.state as { from?: string } | null)?.from ?? "/";
@@ -35,9 +38,20 @@ export function Login() {
   const spatial = transition("spatial", "default");
   const effects = transition("effects", "default");
 
-  // Typing presses the keys of the hero in turn; the key comes up on release.
-  function press() {
-    setPressed((p) => ((p ?? -1) + 1) % 5);
+  // Each keystroke presses the next key of the hero (they take turns, so fast typing presses
+  // several at once) and that key comes up when the keystroke is released.
+  function press(e: React.KeyboardEvent) {
+    if (e.repeat || held.current.has(e.code)) return;
+    const key = next.current;
+    next.current = (key + 1) % 5;
+    held.current.set(e.code, key);
+    setPressed((p) => [...p, key]);
+  }
+  function release(e: React.KeyboardEvent) {
+    const key = held.current.get(e.code);
+    if (key === undefined) return;
+    held.current.delete(e.code);
+    setPressed((p) => p.filter((k) => k !== key));
   }
 
   return (
@@ -87,7 +101,12 @@ export function Login() {
               <Icon name="error" /> {error.message}
             </motion.p>
           ) : null}
-          <form className="stack" onSubmit={submit} onKeyDown={press} onKeyUp={() => setPressed(null)}>
+          <form className="stack" onSubmit={submit} onKeyDown={press}
+            onKeyUp={release}
+            onBlur={() => {
+              held.current.clear(); // a key released elsewhere must not stay down
+              setPressed([]);
+            }}>
             <div className="field label border">
               <input
                 id="username"
