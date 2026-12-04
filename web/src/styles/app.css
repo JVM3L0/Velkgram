@@ -77,20 +77,22 @@
 
 /* The password as shapes: the input keeps its text transparent while they show. */
 .login-card .field.shapes-on input { color: transparent; caret-color: transparent; -webkit-text-fill-color: transparent; }
-/* A selection (Ctrl+A) must not bring the native dots back: it keeps its highlight, not its text. */
-.login-card .field.shapes-on input::selection { color: transparent; -webkit-text-fill-color: transparent; background-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+/* A selection (Ctrl+A) must not bring the native dots back, nor its own highlight (it is as wide
+   as the dots, not the shapes): the shapes draw the highlight themselves. */
+.login-card .field.shapes-on input::selection { color: transparent; -webkit-text-fill-color: transparent; background-color: transparent; }
 .pw-shapes {
   position: absolute;
   inset-block: 0;
   inset-inline: 1rem 3.5rem;
   display: flex;
   align-items: center;
-  gap: 0.0625rem;
   overflow: hidden;
   pointer-events: none;
 }
 .pw-shape { flex: none; inline-size: 1.125rem; block-size: 1.125rem; overflow: visible; }
-.pw-caret { flex: none; inline-size: 2px; block-size: 1.25rem; margin-inline-start: 0.125rem; border-radius: 1px; background-color: var(--on-surface); }
+.pw-inner { position: relative; display: flex; align-items: center; gap: 0.0625rem; min-inline-size: max-content; }
+.pw-shape[data-selected] { background-color: color-mix(in srgb, var(--primary) 32%, transparent); box-shadow: 0 0 0 0.03125rem color-mix(in srgb, var(--primary) 32%, transparent); border-radius: 0.25rem; }
+.pw-caret { position: absolute; inset-block-start: 50%; translate: -1px -50%; inline-size: 2px; block-size: 1.25rem; border-radius: 1px; background-color: var(--on-surface); }
 
 /* The icon font is a subset of the icons the pages use and has no "visibility_off": the same eye
    is struck through while the password is shown. */

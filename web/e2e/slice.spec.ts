@@ -40,6 +40,24 @@ test("the eye shows the password and a selection does not bring the dots back", 
   expect(hidden === "rgba(0, 0, 0, 0)" || hidden === "transparent").toBe(true);
 });
 
+test("the selection covers the shapes, not the width of the hidden dots", async ({ page }) => {
+  await page.goto("login");
+  await page.getByLabel("Senha", { exact: true }).click();
+  await page.keyboard.type("minhasenha");
+  await page.keyboard.press("Control+A");
+  await expect(page.locator(".pw-shape[data-selected]")).toHaveCount(10);
+  await page.keyboard.press("End");
+  await page.keyboard.down("Shift");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.up("Shift");
+  await expect(page.locator(".pw-shape[data-selected]")).toHaveCount(2);
+  await expect(page.locator(".pw-caret")).toHaveCount(0); // a range has no caret
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".pw-shape[data-selected]")).toHaveCount(0);
+  await expect(page.locator(".pw-caret")).toHaveCount(1);
+});
+
 test("typing takes turns pressing the keycaps", async ({ page }) => {
   await page.goto("login");
   await page.waitForTimeout(1500); // the keys have dropped in

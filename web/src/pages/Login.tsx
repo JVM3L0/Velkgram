@@ -19,6 +19,7 @@ export function Login() {
   const { transition, distance, reduced } = useMotion();
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [pressed, setPressed] = useState<number[]>([]);
   const next = useRef(0); // the key the next keystroke presses: they take turns
   const held = useRef(new Map<string, number>()); // physical key -> hero key it is holding down
@@ -134,9 +135,12 @@ export function Login() {
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 onChange={(e) => setPassword(e.target.value)}
+                onSelect={(e) =>
+                  setSelection({ start: e.currentTarget.selectionStart ?? 0, end: e.currentTarget.selectionEnd ?? 0 })
+                }
               />
               <label htmlFor="password">Senha</label>
-              <PasswordShapes length={password.length} hidden={show} focused={focused} />
+              <PasswordShapes length={password.length} hidden={show} focused={focused} selection={selection} />
               <button
                 type="button"
                 className="circle transparent small login-peek"

@@ -19,14 +19,43 @@ function shuffled(n: number): number[] {
  * the same). Purely visual: the real <input> stays underneath for typing, autofill and screen
  * readers, with its text made transparent while the shapes show.
  */
-export function PasswordShapes({ length, hidden, focused }: { length: number; hidden: boolean; focused: boolean }) {
+export interface Selection {
+  start: number;
+  end: number;
+}
+
+// One cell is a shape (1.125rem) and the gap after it (0.0625rem), as in the stylesheet.
+const PITCH_REM = 1.1875;
+
+export function PasswordShapes({
+  length,
+  hidden,
+  focused,
+  selection,
+}: {
+  length: number;
+  hidden: boolean;
+  focused: boolean;
+  /** The input's selection, in characters: a range highlights its shapes, an empty one is the caret. */
+  selection: Selection;
+}) {
   const { transition, distance, reduced } = useMotion();
   const [order] = useState(() => shuffled(SHAPES.length));
   const row = useRef<HTMLDivElement>(null);
+  const caret = useRef<HTMLSpanElement>(null);
+  const start = Math.min(selection.start, length);
+  const end = Math.min(selection.end, length);
+  const collapsed = start === end;
 
+  // Keep the caret (or the end of a range) in view when the row scrolls.
   useEffect(() => {
-    if (row.current) row.current.scrollLeft = row.current.scrollWidth; // keep the newest in view
-  }, [length, focused]);
+    const box = row.current;
+    if (!box) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const at = end * PITCH_REM * rem;
+    if (at < box.scrollLeft) box.scrollLeft = at;
+    else if (at > box.scrollLeft + box.clientWidth - 8) box.scrollLeft = at - box.clientWidth + 8;
+  }, [end, length, focused]);
 
   return (
     <motion.div
@@ -38,37 +67,43 @@ export function PasswordShapes({ length, hidden, focused }: { length: number; hi
       animate={{ opacity: hidden ? 0 : 1 }}
       transition={transition("effects", "default")}
     >
-      <AnimatePresence initial={false}>
-        {Array.from({ length }, (_, i) => {
-          const draw = SHAPES[order[i % order.length] as number] as (c: string) => ReactNode;
-          const fill = FILLS[i % FILLS.length] as string;
-          return (
-            <motion.svg
-              key={i}
-              className="pw-shape"
-              viewBox="0 0 24 24"
-              stroke={fill}
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-              initial={{ opacity: 0, scale: distance(0) || 1 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: distance(0.5) || 1 }}
-              transition={{ scale: transition("spatial", "fast"), opacity: transition("effects", "default") }}
-            >
-              {draw(fill)}
-            </motion.svg>
-          );
-        })}
-      </AnimatePresence>
-      {focused ? (
-        // The input's own caret would sit where its (transparent) dots end, not after the shapes,
-        // so the caret is drawn here. The blink is a plain keyframe loop: it is not a movement.
-        <motion.span
-          className="pw-caret"
-          animate={{ opacity: reduced ? 1 : [1, 1, 0, 0] }}
-          transition={{ repeat: Infinity, duration: 1, times: [0, 0.5, 0.5, 1], ease: "linear" }}
-        />
-      ) : null}
+      <div className="pw-inner">
+        <AnimatePresence initial={false}>
+          {Array.from({ length }, (_, i) => {
+            const draw = SHAPES[order[i % order.length] as number] as (c: string) => ReactNode;
+            const fill = FILLS[i % FILLS.length] as string;
+            return (
+              <motion.svg
+                key={i}
+                className="pw-shape"
+                data-selected={i >= start && i < end ? "" : undefined}
+                viewBox="0 0 24 24"
+                stroke={fill}
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+                initial={{ opacity: 0, scale: distance(0) || 1 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: distance(0.5) || 1 }}
+                transition={{ scale: transition("spatial", "fast"), opacity: transition("effects", "default") }}
+              >
+                {draw(fill)}
+              </motion.svg>
+            );
+          })}
+        </AnimatePresence>
+        {focused && collapsed ? (
+          // The input's own caret would sit where its (transparent) dots end, not at the shapes,
+          // so the caret is drawn here, between the shapes. The blink is a plain keyframe loop:
+          // it is not a movement.
+          <motion.span
+            ref={caret}
+            className="pw-caret"
+            style={{ insetInlineStart: `${start * PITCH_REM}rem` }}
+            animate={{ opacity: reduced ? 1 : [1, 1, 0, 0] }}
+            transition={{ repeat: Infinity, duration: 1, times: [0, 0.5, 0.5, 1], ease: "linear" }}
+          />
+        ) : null}
+      </div>
     </motion.div>
   );
 }
