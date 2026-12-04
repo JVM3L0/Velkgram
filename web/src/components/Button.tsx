@@ -3,6 +3,10 @@ import type { ComponentProps } from "react";
 
 import { useMotion } from "../motion/useMotion";
 
+// Numbers, not CSS variables: Motion interpolates numeric radii (--shape-lg and --shape-xs).
+const RADIUS_REST = 16;
+const RADIUS_PRESSED = 4;
+
 type Variant = "filled" | "tonal" | "text";
 
 const STYLES: Record<Variant, string> = {
@@ -11,7 +15,7 @@ const STYLES: Record<Variant, string> = {
   text: "bg-transparent text-primary",
 };
 
-type Props = Omit<ComponentProps<typeof motion.button>, "ref"> & { variant?: Variant };
+type Props = ComponentProps<typeof motion.button> & { variant?: Variant };
 
 /**
  * An expressive button: its corner follows the state, from the large radius at rest to the small
@@ -25,8 +29,8 @@ export function Button({ variant = "filled", className = "", children, ...rest }
       {...rest}
       className={`min-h-10 cursor-pointer px-6 text-[length:var(--type-label-lg)] font-medium disabled:opacity-60 ${STYLES[variant]} ${className}`}
       initial={false}
-      style={{ borderRadius: "var(--shape-lg)" }}
-      whileTap={{ borderRadius: "var(--shape-xs)", scale: reduced ? 1 : 0.97 }}
+      style={{ borderRadius: RADIUS_REST }}
+      whileTap={{ borderRadius: RADIUS_PRESSED, scale: reduced ? 1 : 0.97 }}
       transition={transition("spatial", "fast")}
     >
       {children}

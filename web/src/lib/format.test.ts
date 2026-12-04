@@ -11,6 +11,9 @@ test("typed reais become cents", () => {
   expect(parseReais(" 10 ")).toBe(1000);
   expect(parseReais("abc")).toBeNull();
   expect(parseReais("1,234")).toBeNull();
+  expect(parseReais("1.5")).toBe(150);
+  expect(parseReais("1.299,90")).toBe(129990);
+  expect(parseReais("12.345.678")).toBe(1234567800);
   expect(parseReais("")).toBeNull();
 });
 

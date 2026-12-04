@@ -83,3 +83,15 @@ def test_other_routes_are_untouched(tmp_path: Path, dist: Path) -> None:
 
 def test_without_a_build_the_app_does_not_exist(tmp_path: Path) -> None:
     assert _client(tmp_path, tmp_path / "missing").get("/app/").status_code == 404
+
+
+def test_a_nul_in_the_path_is_not_a_server_error(tmp_path: Path, dist: Path) -> None:
+    client = _client(tmp_path, dist)
+    assert client.get("/app/%00").status_code in (200, 404)
+    assert client.get("/app/assets/%00.js").status_code == 404
+
+
+def test_head_is_answered_like_get(tmp_path: Path, dist: Path) -> None:
+    client = _client(tmp_path, dist)
+    assert client.head("/app/").status_code == 200
+    assert client.head("/app/assets/app-abc.js").status_code == 200

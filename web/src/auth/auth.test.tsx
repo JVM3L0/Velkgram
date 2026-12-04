@@ -83,7 +83,7 @@ test("logging out clears the cached session and returns to the login", async () 
   const { router, client } = renderApp("/");
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "ana" }));
-  await user.click(screen.getByRole("menuitem", { name: "Sair" }));
+  await user.click(screen.getByRole("button", { name: "Sair" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   expect(client.getQueryData(["me"])).toBeUndefined();
 });
@@ -101,6 +101,49 @@ test("choosing a theme saves it", async () => {
   renderApp("/");
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "ana" }));
-  await user.click(screen.getByRole("menuitemradio", { name: "Escuro" }));
+  await user.click(screen.getByRole("button", { name: "Escuro" }));
   await waitFor(() => expect(saved).toEqual({ mode: "dark" }));
+});
+
+test("Escape and a click elsewhere close the account panel", async () => {
+  mockApi({ ...FEED_STUBS, "GET /me": () => json(ME) });
+  renderApp("/");
+  const user = userEvent.setup();
+  const opener = await screen.findByRole("button", { name: "ana" });
+  await user.click(opener);
+  expect(opener).toHaveAttribute("aria-expanded", "true");
+  await user.keyboard("{Escape}");
+  expect(opener).toHaveAttribute("aria-expanded", "false");
+  expect(opener).toHaveFocus();
+  await user.click(opener);
+  await user.click(screen.getByLabelText("Buscar ofertas"));
+  expect(opener).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a session that ends while the app is open sends the user to the login", async () => {
+  let alive = true;
+  mockApi({
+    ...FEED_STUBS,
+    "GET /me": () => (alive ? json(ME) : apiError(401, "unauthenticated", "Faça login")),
+    "GET /offers": () => (alive ? json({ items: [], next_cursor: null, newest_cursor: "n0" }) : apiError(401, "unauthenticated", "Faça login")),
+  });
+  const { router } = renderApp("/");
+  const user = userEvent.setup();
+  await screen.findByLabelText("Buscar ofertas");
+  alive = false;
+  await user.type(screen.getByLabelText("Buscar ofertas"), "tv");
+  await waitFor(() => expect(router.state.location.pathname).toBe("/login"), { timeout: 3000 });
+});
+
+test("logging out with a session that already ended still leaves", async () => {
+  mockApi({
+    ...FEED_STUBS,
+    "GET /me": () => json(ME),
+    "POST /auth/logout": () => apiError(401, "unauthenticated", "Faça login"),
+  });
+  const { router } = renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "ana" }));
+  await user.click(screen.getByRole("button", { name: "Sair" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
 });

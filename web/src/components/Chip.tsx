@@ -3,6 +3,10 @@ import type { ComponentProps } from "react";
 
 import { useMotion } from "../motion/useMotion";
 
+// Numbers, not CSS variables: Motion interpolates numeric radii (the values of --shape-sm and -full).
+const RADIUS_SM = 8;
+const RADIUS_FULL = 999;
+
 type Props = Omit<ComponentProps<typeof motion.button>, "ref" | "onToggle"> & { selected: boolean };
 
 /** A filter chip: selecting it morphs the corner from rounded to full on the fast spatial spring. */
@@ -18,7 +22,7 @@ export function Chip({ selected, children, className = "", ...rest }: Props) {
         selected ? "bg-primary-container text-on-primary-container" : "border border-outline text-on-surface"
       } ${className}`}
       initial={false}
-      animate={{ borderRadius: selected ? "var(--shape-full)" : "var(--shape-sm)" }}
+      animate={{ borderRadius: selected ? RADIUS_FULL : RADIUS_SM }}
       transition={transition("spatial", "fast")}
     >
       {children}

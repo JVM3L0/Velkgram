@@ -131,3 +131,51 @@ test("with reduced motion a card does not travel or scale", async () => {
   const li = (await screen.findByText("Monitor Gamer 27")).closest("li")!;
   expect(li.style.transform === "" || li.style.transform === "none").toBe(true);
 });
+
+test("a search typed just before applying the sheet keeps the sheet's filters", async () => {
+  mockApi({ ...base, "GET /offers/filters": () => json(OPTIONS) });
+  const { router } = renderApp("/");
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Buscar ofertas"), "ps5");
+  await user.click(screen.getByRole("button", { name: "Filtros" }));
+  const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+  await user.type(within(sheet).getByLabelText("Preço máximo (R$)"), "100");
+  await user.click(within(sheet).getByRole("button", { name: "Aplicar" }));
+  await waitFor(() => expect(router.state.location.search).toContain("max=10000"));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(router.state.location.search).toContain("max=10000");
+  expect(router.state.location.search).toContain("q=ps5");
+});
+
+test("an invalid price in the sheet is explained and nothing is applied", async () => {
+  mockApi(base);
+  const { router } = renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Filtros" }));
+  const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+  await user.type(within(sheet).getByLabelText("Preço mínimo (R$)"), "abc");
+  await user.click(within(sheet).getByRole("button", { name: "Aplicar" }));
+  expect(await within(sheet).findByText(/Informe um valor/)).toBeInTheDocument();
+  expect(router.state.location.search).toBe("");
+});
+
+test("closing the sheet returns the focus to the Filtros button", async () => {
+  mockApi(base);
+  renderApp("/");
+  const user = userEvent.setup();
+  const button = await screen.findByRole("button", { name: "Filtros" });
+  await user.click(button);
+  await screen.findByRole("dialog");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test("Tab stays inside the open sheet", async () => {
+  mockApi({ ...base, "GET /offers/filters": () => json(OPTIONS) });
+  renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Filtros" }));
+  const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+  for (let i = 0; i < 12; i++) await user.tab();
+  expect(sheet).toContainElement(document.activeElement as HTMLElement);
+});

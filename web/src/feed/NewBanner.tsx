@@ -17,6 +17,7 @@ export function bannerText(count: number, capped: boolean): string {
 export function NewBanner({ count, capped, onShow }: Props) {
   const { transition, distance } = useMotion();
   return (
+    <div role="status" aria-live="polite">
     <AnimatePresence>
       {count > 0 ? (
         <motion.button
@@ -38,5 +39,6 @@ export function NewBanner({ count, capped, onShow }: Props) {
         </motion.button>
       ) : null}
     </AnimatePresence>
+    </div>
   );
 }

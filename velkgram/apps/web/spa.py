@@ -16,8 +16,11 @@ _IMMUTABLE = "public, max-age=31536000, immutable"  # Vite hashes the names unde
 
 def _file_in(dist: Path, relative: str) -> Path | None:
     """The file under `dist` for `relative`, or None when it is missing or escapes `dist`."""
-    candidate = (dist / relative).resolve()
-    if not candidate.is_relative_to(dist) or not candidate.is_file():
+    try:
+        candidate = (dist / relative).resolve()
+        if not candidate.is_relative_to(dist) or not candidate.is_file():
+            return None
+    except (ValueError, OSError):  # a NUL in the path, or a name the filesystem refuses
         return None
     return candidate
 
@@ -29,11 +32,11 @@ def mount_spa(app: FastAPI, dist: Path | None = None) -> bool:
     if not index.is_file():
         return False
 
-    @app.get(SPA_PREFIX, include_in_schema=False)
+    @app.api_route(SPA_PREFIX, methods=["GET", "HEAD"], include_in_schema=False)
     def bare() -> Response:
         return RedirectResponse(SPA_PREFIX + "/", status_code=307)
 
-    @app.get(SPA_PREFIX + "/{path:path}", include_in_schema=False)
+    @app.api_route(SPA_PREFIX + "/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def serve(path: str) -> Response:
         found = _file_in(root, path) if path else None
         if found is not None:

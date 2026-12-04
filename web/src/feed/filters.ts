@@ -20,7 +20,7 @@ export const NO_FILTERS: FeedFilters = {
 };
 
 function cents(raw: string | null): number | null {
-  if (raw === null || !/^\d{1,18}$/.test(raw)) return null;
+  if (raw === null || !/^\d{1,15}$/.test(raw)) return null;
   return Number(raw);
 }
 

@@ -24,17 +24,35 @@ export function FeedPage() {
   const since = feed.data?.pages[0]?.newest_cursor;
   const fresh = useNewCount(filters, since);
 
+  const trigger = useRef<HTMLButtonElement>(null);
+  const latest = useRef(filters);
+  useEffect(() => {
+    latest.current = filters;
+  });
+
+  const closeSheet = () => {
+    setSheet(false);
+    trigger.current?.focus(); // back to the button that opened it
+  };
   const apply = (next: FeedFilters) => {
     setParams(serializeFilters(next), { replace: true });
-    setSheet(false);
+    closeSheet();
   };
 
+  // The search box follows the URL (back navigation, links) ...
+  const [seenQ, setSeenQ] = useState(filters.q);
+  if (seenQ !== filters.q) {
+    setSeenQ(filters.q);
+    setSearch(filters.q);
+  }
+  // ... and writes to it after a pause, on top of the filters as they are then, not as they were.
   useEffect(() => {
-    if (search === filters.q) return;
-    const timer = setTimeout(() => apply({ ...filters, q: search.trim() }), SEARCH_DEBOUNCE_MS);
+    if (search.trim() === latest.current.q) return;
+    const timer = setTimeout(() => {
+      setParams(serializeFilters({ ...latest.current, q: search.trim() }), { replace: true });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, setParams]);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
   useEffect(() => {
@@ -69,7 +87,7 @@ export function FeedPage() {
           onChange={(e) => setSearch(e.target.value)}
           className="min-h-12 min-w-0 flex-1 rounded-[var(--shape-full)] bg-surface-container px-5 text-[length:var(--type-body-lg)]"
         />
-        <Button variant="tonal" className="shrink-0" onClick={() => setSheet(true)}>
+        <Button ref={trigger} variant="tonal" className="shrink-0" onClick={() => setSheet(true)}>
           {active > 0 ? `Filtros (${active})` : "Filtros"}
         </Button>
       </div>
@@ -102,12 +120,11 @@ export function FeedPage() {
       ) : null}
 
       <FilterSheet
-        key={sheet ? "open" : "closed"}
         open={sheet}
         filters={filters}
         options={options.data}
         onApply={apply}
-        onClose={() => setSheet(false)}
+        onClose={closeSheet}
       />
     </main>
   );

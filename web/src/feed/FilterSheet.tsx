@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Filters } from "../api/types";
@@ -36,13 +37,14 @@ export function FilterSheet({ open, filters, options, onApply, onClose }: Props)
             role="dialog"
             aria-modal="true"
             aria-label="Filtros"
+            onKeyDown={(e) => trapKeys(e, onClose)}
             className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-t-[var(--shape-xl)] bg-surface-container-high p-6"
             initial={{ y: distance(480), opacity: distance(1) ? 1 : 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: distance(480), opacity: distance(1) ? 1 : 0 }}
             transition={transition("spatial", "default")}
           >
-            <SheetBody filters={filters} options={options} onApply={onApply} onClose={onClose} />
+            <SheetBody filters={filters} options={options} onApply={onApply} />
           </motion.div>
         </motion.div>
       ) : null}
@@ -50,18 +52,40 @@ export function FilterSheet({ open, filters, options, onApply, onClose }: Props)
   );
 }
 
-function SheetBody({ filters, options, onApply, onClose }: Omit<Props, "open">) {
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), [href]";
+
+/** Escape closes; Tab and Shift+Tab cycle inside the dialog (it is modal). */
+function trapKeys(event: React.KeyboardEvent<HTMLElement>, onClose: () => void) {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    onClose();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) return;
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function SheetBody({ filters, options, onApply }: Omit<Props, "open" | "onClose">) {
   const [draft, setDraft] = useState(filters);
   const [min, setMin] = useState(reaisText(filters.min));
   const [max, setMax] = useState(reaisText(filters.max));
   const first = useRef<HTMLInputElement>(null);
 
+  const [invalid, setInvalid] = useState<{ min?: string; max?: string }>({});
+
   useEffect(() => {
     first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const toggleStore = (key: string) =>
     setDraft((d) => ({
@@ -69,14 +93,23 @@ function SheetBody({ filters, options, onApply, onClose }: Omit<Props, "open">) 
       stores: d.stores.includes(key) ? d.stores.filter((s) => s !== key) : [...d.stores, key],
     }));
 
-  const apply = () => onApply({ ...draft, min: parseReais(min), max: parseReais(max) });
+  const apply = () => {
+    const lo = min.trim() ? parseReais(min) : null;
+    const hi = max.trim() ? parseReais(max) : null;
+    const problems: { min?: string; max?: string } = {};
+    if (min.trim() && lo === null) problems.min = "Informe um valor, como 1299,90";
+    if (max.trim() && hi === null) problems.max = "Informe um valor, como 1299,90";
+    if (lo !== null && hi !== null && lo > hi) problems.max = "O máximo deve ser maior que o mínimo";
+    setInvalid(problems);
+    if (Object.keys(problems).length === 0) onApply({ ...draft, min: lo, max: hi });
+  };
 
   return (
     <div className="grid gap-5">
       <h2 className="text-[length:var(--type-title-lg)] font-medium">Filtros</h2>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
-        <Field ref={first} label="Preço mínimo (R$)" inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />
-        <Field label="Preço máximo (R$)" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
+        <Field ref={first} label="Preço mínimo (R$)" inputMode="decimal" value={min} error={invalid.min} onChange={(e) => setMin(e.target.value)} />
+        <Field label="Preço máximo (R$)" inputMode="decimal" value={max} error={invalid.max} onChange={(e) => setMax(e.target.value)} />
       </div>
       <Chip selected={draft.priced} onClick={() => setDraft((d) => ({ ...d, priced: !d.priced }))}>
         Só com preço
