@@ -190,3 +190,85 @@ test("with reduced motion a card does not travel or scale", async () => {
   const article = (await screen.findByText("Monitor Gamer 27")).closest("article")!;
   expect(article.style.transform === "" || article.style.transform === "none").toBe(true);
 });
+
+test("the Carregar mais button asks for the next page and the list ends with Fim da lista", async () => {
+  const seen: (string | null)[] = [];
+  mockApi({
+    ...base,
+    "GET /offers": ({ url }) => {
+      const cursor = url.searchParams.get("cursor");
+      seen.push(cursor);
+      return json(
+        cursor
+          ? { items: [card({ message_id: "2", title: "Segunda página" })], next_cursor: null, newest_cursor: null }
+          : { items: [card()], next_cursor: "c2", newest_cursor: "n1" },
+      );
+    },
+  });
+  renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
+  expect(await screen.findByText("Segunda página")).toBeInTheDocument();
+  expect(seen).toEqual([null, "c2"]);
+  expect(await screen.findByText("Fim da lista")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Carregar mais" })).not.toBeInTheDocument();
+});
+
+test("a failed next page is said on the button, which tries again", async () => {
+  let fail = true;
+  mockApi({
+    ...base,
+    "GET /offers": ({ url }) => {
+      if (url.searchParams.get("cursor") && fail) return new Response("x", { status: 502 });
+      return json(
+        url.searchParams.get("cursor")
+          ? { items: [card({ message_id: "2", title: "Segunda página" })], next_cursor: null, newest_cursor: null }
+          : { items: [card()], next_cursor: "c2", newest_cursor: "n1" },
+      );
+    },
+  });
+  renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
+  const retry = await screen.findByRole("button", { name: /Falha ao carregar/ }, { timeout: 10000 });
+  fail = false;
+  await user.click(retry);
+  expect(await screen.findByText("Segunda página")).toBeInTheDocument();
+}, 20000);
+
+test("a coupon code is copied and the tag says so", async () => {
+  mockApi({
+    ...base,
+    "GET /offers": () => json({ items: [card({ coupons: ["PROMO10"] })], next_cursor: null, newest_cursor: "n1" }),
+  });
+  renderApp("/");
+  const user = userEvent.setup(); // installs its own clipboard on `navigator`
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  await user.click(await screen.findByRole("button", { name: "Copiar cupom PROMO10" }));
+  expect(writeText).toHaveBeenCalledWith("PROMO10");
+  expect(await screen.findByText("Copiado")).toBeInTheDocument();
+});
+
+test("the back-to-top button appears after about two screens and scrolls up", async () => {
+  mockApi({ ...base, "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }) });
+  window.scrollTo = vi.fn();
+  renderApp("/");
+  await screen.findByText("Monitor Gamer 27");
+  expect(screen.queryByRole("button", { name: "Voltar ao topo" })).not.toBeInTheDocument();
+  Object.defineProperty(window, "scrollY", { value: window.innerHeight * 3, configurable: true });
+  act(() => {
+    window.dispatchEvent(new Event("scroll"));
+  });
+  const top = await screen.findByRole("button", { name: "Voltar ao topo" });
+  await userEvent.setup().click(top);
+  expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+});
+
+test("while the first page loads the skeleton cards stand in", async () => {
+  mockApi({ ...base, "GET /offers": () => new Promise<Response>(() => {}) });
+  const { container } = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  await waitFor(() => expect(container.querySelectorAll(".offer-skeleton")).toHaveLength(4));
+  expect(screen.getByText("Carregando ofertas…")).toBeInTheDocument();
+});

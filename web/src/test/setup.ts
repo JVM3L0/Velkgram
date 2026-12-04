@@ -25,7 +25,8 @@ if (!("IntersectionObserver" in window)) {
       return [];
     }
   }
-  vi.stubGlobal("IntersectionObserver", NoObserver);
+  // Assigned, not stubbed: `vi.unstubAllGlobals()` in a test must not take it away.
+  (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = NoObserver;
 }
 
 // jsdom has no modal <dialog>: showModal and close only toggle `open`.

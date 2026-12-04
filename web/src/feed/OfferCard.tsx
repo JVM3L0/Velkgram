@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 
 import type { OfferCard as Card } from "../api/types";
 import { Icon } from "../components/Icon";
+import { CouponCode } from "./CouponCode";
 import { formatPrice } from "../lib/format";
 import { Linkified } from "../lib/Linkified";
 import { relativeTime } from "../lib/relativeTime";
@@ -133,17 +134,7 @@ export function OfferCard({ card, now, stagger }: Props) {
       {card.coupons.length > 0 ? (
         <div className="coupon-codes">
           {card.coupons.map((code) => (
-            <span key={code} className="coupon-wrap">
-              <button
-                type="button"
-                className="coupon-code"
-                aria-label={`Copiar cupom ${code}`}
-                onClick={() => void navigator.clipboard?.writeText(code)}
-              >
-                <span className="coupon-text">{code}</span>
-                <Icon name="content_copy" />
-              </button>
-            </span>
+            <CouponCode key={code} code={code} />
           ))}
         </div>
       ) : null}

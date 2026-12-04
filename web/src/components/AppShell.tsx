@@ -168,10 +168,18 @@ export function AppShell() {
               ) : null}
             </AnimatePresence>
           </div>
-          <button className="transparent" type="button" aria-label="Sair" title="Sair" onClick={leave}>
-            <Icon name="logout" />
-            <span>Sair</span>
-          </button>
+          <form
+            className="inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              leave();
+            }}
+          >
+            <button className="transparent" type="submit" aria-label="Sair" title="Sair">
+              <Icon name="logout" />
+              <span>Sair</span>
+            </button>
+          </form>
         </header>
 
         <Nav className="left" admin={admin} />

@@ -6,6 +6,8 @@ import { Icon } from "../components/Icon";
 import { FiltersForm, type View } from "./FiltersForm";
 import { LivePill } from "./LivePill";
 import { OfferCard } from "./OfferCard";
+import { SkeletonCards } from "./SkeletonCards";
+import { ToTop } from "./ToTop";
 import { type FeedFilters, parseFilters, serializeFilters } from "./filters";
 import { useFeed, useFilterOptions, useNewCount } from "./hooks";
 
@@ -102,9 +104,12 @@ export function FeedPage() {
         <LivePill count={fresh.data?.count ?? 0} capped={fresh.data?.capped ?? false} onShow={showNew} />
         <div id="feed" className={`feed feed-${view}`}>
           {feed.isPending ? (
-            <p role="status" className="status-line">
-              Carregando ofertas…
-            </p>
+            <>
+              <p role="status" className="sr-only">
+                Carregando ofertas…
+              </p>
+              <SkeletonCards />
+            </>
           ) : feed.isError ? (
             <div className="empty" role="alert">
               <Icon name="error" />
@@ -136,14 +141,26 @@ export function FeedPage() {
           )}
         </div>
         <div ref={sentinel} aria-hidden="true" />
-        {isFetchingNextPage ? (
-          <p role="status" className="status-line">
-            Carregando mais…
-          </p>
-        ) : !hasNextPage && !empty ? (
+        {hasNextPage ? (
+          <button
+            type="button"
+            className={`tonal load-more${feed.isFetchNextPageError ? " is-error" : ""}`}
+            disabled={isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+          >
+            {isFetchingNextPage ? (
+              <progress className="circle small" aria-label="Carregando" />
+            ) : feed.isFetchNextPageError ? (
+              <span>Falha ao carregar. Tentar de novo</span>
+            ) : (
+              <span>Carregar mais</span>
+            )}
+          </button>
+        ) : !empty ? (
           <p className="load-end muted">Fim da lista</p>
         ) : null}
       </section>
+      <ToTop />
     </div>
   );
 }

@@ -134,3 +134,10 @@
 .field-shape > svg { inline-size: 100%; block-size: 100%; overflow: visible; }
 .login-hero { position: relative; }
 .login-hero > :not(.shape-field), .login-side > :not(.shape-field) { position: relative; z-index: 1; }
+
+/* Skeleton cards: the card's own frame with grey blocks where the content goes. */
+.offer-skeleton .offer-media { background-color: var(--surface-container-high); }
+.offer-skeleton .sk { display: block; border-radius: var(--shape-control); background-color: var(--surface-container-high); }
+.offer-skeleton .sk-chip { inline-size: 5rem; block-size: 1.5rem; }
+.offer-skeleton .sk-title { inline-size: 85%; block-size: 1.25rem; margin-block-start: 0.75rem; }
+.offer-skeleton .sk-price { inline-size: 45%; block-size: 1.75rem; margin-block-start: 0.75rem; }
