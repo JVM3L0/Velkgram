@@ -31,6 +31,7 @@ from velkgram.accounts.web.router import build_profile_router, build_users_route
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
 from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
+from velkgram.alerting.api.push import build_push_router as build_push_api_router
 from velkgram.alerting.api.router import build_alerts_router as build_alerts_api_router
 from velkgram.alerting.ports.push_sender import PushSender
 from velkgram.alerting.web.push_router import build_push_router
@@ -365,6 +366,7 @@ def create_app(
     async def send_test_many(chat_ids: Sequence[int]) -> dict[int, str | None]:
         return await app.state.tester.send_many(chat_ids)
 
+    sender: PushSender | None = None
     if settings.push_enabled:
         templates.env.globals["push_enabled"] = True
         sender = push_sender or PyWebPushSender(
@@ -573,5 +575,21 @@ def create_app(
             product_links=lambda conn, pairs: offer_queries(conn).product_links(pairs),
         )
     )
+    if sender is not None:  # Web Push is configured
+        push_sender_in_use = sender
+        api.include_router(
+            build_push_api_router(
+                get_conn=get_conn,
+                current_user=require_api_user,
+                public_key=settings.vapid_public_key or "",
+                make_store=push_subscriptions,
+                make_notifier=lambda conn: WebPushNotifier(
+                    push_sender_in_use,
+                    push_subscriptions(conn),
+                    AccountsActiveUsers(user_repo(conn)),
+                ),
+                clock=clock,
+            )
+        )
     app.include_router(api)
     return app
