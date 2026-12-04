@@ -2,13 +2,13 @@ import { motion } from "motion/react";
 
 import { useMotion } from "../motion/useMotion";
 
-// The brand palette (velk-brand, on the ink panel): paper, sky (Velkgram's colour) and the error pink.
-const PAPER = "#f6f4f1";
+// The brand palette (velk-brand): sky (Velkgram's colour) and the error pink. The four plain keys
+// use `currentColor`: paper on the ink panel (wide screens), ink or paper on the page itself.
 const SKY = "#a9d8f5";
 const ERROR = "#f2a0a0";
 
 // The five keys of the Velk symbol, in the symbol's own coordinates (viewBox "0 8 48 32"):
-// four paper keys in a V and the bottom one in the app's colour.
+// four plain keys in a V and the bottom one in the app's colour.
 const KEYS = [
   { x: 0.2, y: 10.0 },
   { x: 10.0, y: 19.8 },
@@ -34,11 +34,12 @@ export function KeycapsHero({ pressed, failed }: Props) {
     <svg className="login-keys" viewBox="-1 7 50 34" aria-hidden="true" focusable="false">
       {KEYS.map((k, i) => {
         const accent = "accent" in k;
-        const colour = accent ? (failed ? ERROR : SKY) : PAPER;
+        const colour = failed ? ERROR : SKY;
         const sunk = pressed.includes(i);
         return (
           <motion.g
             key={i}
+            className={accent ? "key-accent" : undefined}
             initial={{ opacity: 0, y: distance(-14) }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
@@ -53,7 +54,8 @@ export function KeycapsHero({ pressed, failed }: Props) {
               height={8.4}
               rx={2.3}
               initial={false}
-              animate={{ fill: colour }}
+              fill={accent ? undefined : "currentColor"}
+              animate={accent ? { fill: colour } : undefined}
               fillOpacity={accent ? 1 : 0.5}
               transition={transition("effects", "fast")}
             />
@@ -65,7 +67,8 @@ export function KeycapsHero({ pressed, failed }: Props) {
               rx={1.5}
               initial={false}
               // `y` here is Motion's translate (in the symbol's units), on top of the rect's own y.
-              animate={{ fill: colour, y: sunk ? distance(0.9) : 0 }}
+              fill={accent ? undefined : "currentColor"}
+              animate={accent ? { fill: colour, y: sunk ? distance(0.9) : 0 } : { y: sunk ? distance(0.9) : 0 }}
               transition={{ y: transition("spatial", "fast"), fill: transition("effects", "fast") }}
             />
           </motion.g>

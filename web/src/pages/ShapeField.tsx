@@ -126,3 +126,17 @@ export const HERO_SHAPES: ShapeSpec[] = [
   { shape: 2, x: -3, y: 70, size: 8, rotate: -12, fill: "#f6f4f1", depth: 12 },
   { shape: 4, x: 44, y: 88, size: 5, rotate: 14, fill: "#f6f4f1", depth: 18 },
 ];
+
+// Compact screens: no panel and no shapes behind the text. A few pastel ones frame the keycaps in
+// the header and the empty space under the button; the form itself stays clear.
+export const HERO_SHAPES_COMPACT: ShapeSpec[] = [
+  { shape: 10, x: -8, y: 4, size: 6, rotate: 8, fill: 1, depth: 8 },
+  { shape: 5, x: 84, y: -2, size: 5.5, rotate: -10, fill: 0, depth: 10 },
+  { shape: 8, x: 88, y: 56, size: 4, rotate: 12, fill: 2, depth: 14 },
+  { shape: 2, x: -4, y: 60, size: 4, rotate: -14, fill: 3, depth: 14 },
+];
+export const FORM_SHAPES_COMPACT: ShapeSpec[] = [
+  { shape: 6, x: -6, y: 84, size: 6, rotate: 6, fill: 4, depth: 8 },
+  { shape: 4, x: 82, y: 86, size: 5, rotate: -12, fill: 1, depth: 10 },
+  { shape: 3, x: 40, y: 93, size: 3.5, rotate: 8, fill: 5, depth: 14 },
+];

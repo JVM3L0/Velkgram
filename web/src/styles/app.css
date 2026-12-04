@@ -23,23 +23,39 @@
   background-color: var(--background);
 }
 .login-hero { grid-area: hero; }
-.login-side { grid-area: form; position: relative; display: grid; place-items: start center; padding: 1.5rem 1rem 2.5rem; overflow: hidden; }
+/* The side holds the <main>, so Beer CSS gives it a full-height page grid too: reset it. */
+.login-side.login-side {
+  grid-area: form;
+  position: relative;
+  display: grid;
+  min-block-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  grid-template-areas: "card";
+  place-items: start center;
+  padding: 1.5rem 1rem 2.5rem;
+  overflow: hidden;
+  background: transparent;
+}
+.login-side > .login-main { grid-area: card; }
+/* Compact: no panel. The keycaps and the name sit on the page itself, in the page's ink (paper in
+   the dark theme), and the accent key gets the brand's outline for light backgrounds. */
 .login-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.25rem;
-  margin: 0.75rem;
-  padding: 2rem 1.5rem;
-  border-radius: 2rem;
-  background-color: #1b1a1e;
-  color: #f6f4f1;
+  gap: 1rem;
+  margin: 0;
+  padding: 2rem 1.5rem 0.5rem;
+  color: var(--on-surface);
+  --accent-stroke: currentColor;
 }
-.login-keys { inline-size: min(60vw, 13rem); block-size: auto; overflow: visible; }
+.login-keys .key-accent rect { stroke: var(--accent-stroke, none); stroke-width: 0.45; }
+.login-keys { inline-size: min(46vw, 9rem); block-size: auto; overflow: visible; }
 .login-hero-copy { display: grid; gap: 0.5rem; text-align: center; }
-.login-hero .login-brand { margin: 0; color: #f6f4f1; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
-.login-tagline { margin: 0; max-inline-size: 22rem; color: color-mix(in srgb, #f6f4f1 78%, transparent); line-height: 1.4; }
+.login-hero .login-brand { margin: 0; color: inherit; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
+.login-tagline { margin: 0; max-inline-size: 22rem; color: color-mix(in srgb, currentColor 78%, transparent); line-height: 1.4; }
 .login-main { inline-size: 100%; max-inline-size: 24rem; min-block-size: 0; margin: 0; padding: 0; background: transparent; } /* Beer gives every <main> a full-height page grid */
 .login-main .login-card {
   inline-size: 100%;
@@ -68,11 +84,18 @@
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "hero form";
   }
-  .login-hero { margin: 1rem; border-radius: 2.5rem; padding: 3rem; }
+  .login-hero {
+    margin: 1rem;
+    border-radius: 2.5rem;
+    padding: 3rem;
+    background-color: #1b1a1e;
+    color: #f6f4f1;
+    --accent-stroke: none;
+  }
   .login-keys { inline-size: min(34vw, 26rem); }
   .login-hero .login-brand { font-size: 2.25rem; }
   .login-tagline { font-size: 1.125rem; }
-  .login-side { place-items: center; padding: 2rem; }
+  .login-side.login-side { place-items: center; padding: 2rem; }
 }
 
 /* The password as shapes: the input keeps its text transparent while they show. */

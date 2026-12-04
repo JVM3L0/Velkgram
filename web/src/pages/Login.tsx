@@ -7,16 +7,24 @@ import { ApiError } from "../api/errors";
 import { useLogin } from "../auth/useAuth";
 import { useMe } from "../auth/useMe";
 import { Icon } from "../components/Icon";
+import { useCompact } from "../lib/useCompact";
 import { useMotion } from "../motion/useMotion";
 import { KeycapsHero } from "./KeycapsHero";
 import { PasswordShapes } from "./PasswordShapes";
-import { FORM_SHAPES, HERO_SHAPES, ShapeField } from "./ShapeField";
+import {
+  FORM_SHAPES,
+  FORM_SHAPES_COMPACT,
+  HERO_SHAPES,
+  HERO_SHAPES_COMPACT,
+  ShapeField,
+} from "./ShapeField";
 
 export function Login() {
   const me = useMe();
   const login = useLogin();
   const location = useLocation();
   const { transition, distance, reduced } = useMotion();
+  const compact = useCompact();
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
@@ -59,11 +67,14 @@ export function Login() {
     <div className="login-page">
       <motion.aside
         className="login-hero"
-        initial={{ clipPath: "inset(40% 32% 40% 32% round 3rem)", rotate: reduced ? 0 : -6 }}
-        animate={{ clipPath: "inset(0% 0% 0% 0% round 2.5rem)", rotate: 0 }}
-        transition={{ clipPath: transition("spatial", "slow"), rotate: transition("spatial", "slow") }}
+        initial={compact ? { opacity: 0 } : { clipPath: "inset(40% 32% 40% 32% round 3rem)", rotate: reduced ? 0 : -6 }}
+        animate={compact ? { opacity: 1 } : { clipPath: "inset(0% 0% 0% 0% round 2.5rem)", rotate: 0 }}
+        transition={{ clipPath: transition("spatial", "slow"), rotate: transition("spatial", "slow"), opacity: transition("effects", "default") }}
       >
-        <ShapeField shapes={HERO_SHAPES} opacity={0.07} />
+        <ShapeField
+          shapes={compact ? HERO_SHAPES_COMPACT : HERO_SHAPES}
+          opacity={compact ? 0.28 : 0.07}
+        />
         <KeycapsHero pressed={pressed} failed={!!error} />
         <motion.div
           className="login-hero-copy"
@@ -79,7 +90,7 @@ export function Login() {
       </motion.aside>
 
       <div className="login-side">
-        <ShapeField shapes={FORM_SHAPES} opacity={0.3} />
+        <ShapeField shapes={compact ? FORM_SHAPES_COMPACT : FORM_SHAPES} opacity={compact ? 0.28 : 0.3} />
         <main className="auth login-main">
         <motion.section
           className="login-card"
