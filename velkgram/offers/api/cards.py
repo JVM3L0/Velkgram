@@ -1,6 +1,7 @@
 """Maps an `OfferCard` to its JSON model: the one place a card's public shape is decided."""
 
 from velkgram.offers.api.schemas import CouponTierOut, OfferCardOut, PeerOut
+from velkgram.offers.domain.coupon import coupon_title
 from velkgram.offers.domain.models import OfferKind
 from velkgram.offers.domain.title import STORE_TITLES
 from velkgram.offers.ports.queries import OfferCard, StorePrice
@@ -20,7 +21,8 @@ def card_out(
         channel_name=names.get(card.channel_id),
         posted_at=card.posted_at,
         kind="coupon" if is_coupon else "product",
-        title=card.title,
+        # A coupon's title is cleaned as on the old pages: no discount phrase, no "Cupom <Loja>".
+        title=coupon_title(card.title) if is_coupon else card.title,
         price_cents=card.price_cents,
         store=card.store,
         store_name=STORE_TITLES.get(card.store, card.store) if card.store else None,

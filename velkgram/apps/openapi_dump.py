@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from velkgram.alerting.adapters.vapid_keys import generate_vapid_keys
 from velkgram.apps.web.api import api_schema
 from velkgram.apps.web.main import create_app
 from velkgram.shared.config import Settings
@@ -19,7 +20,16 @@ OPENAPI_PATH = Path(__file__).resolve().parents[2] / "web" / "openapi.json"
 def build_schema() -> dict[str, Any]:
     """The schema of an app built on a throwaway database (the schema never reads it)."""
     with tempfile.TemporaryDirectory() as tmp:
-        settings = Settings(db_path=Path(tmp) / "schema.db", web_secret_key="schema-only")
+        # Push is configured with a throwaway key pair so its routes (mounted only then) are in
+        # the contract.
+        private, public = generate_vapid_keys()
+        settings = Settings(
+            db_path=Path(tmp) / "schema.db",
+            web_secret_key="schema-only",
+            vapid_private_key=private,
+            vapid_public_key=public,
+            vapid_subject="mailto:schema@example.invalid",
+        )
         return api_schema(create_app(settings))
 
 
