@@ -8,6 +8,7 @@ import { useMe } from "../auth/useMe";
 import { Icon } from "../components/Icon";
 import { useMotion } from "../motion/useMotion";
 import { KeycapsHero } from "./KeycapsHero";
+import { PasswordShapes } from "./PasswordShapes";
 
 export function Login() {
   const me = useMe();
@@ -39,7 +40,12 @@ export function Login() {
 
   return (
     <div className="login-page">
-      <aside className="login-hero">
+      <motion.aside
+        className="login-hero"
+        initial={{ clipPath: "inset(40% 32% 40% 32% round 3rem)", rotate: reduced ? 0 : -6 }}
+        animate={{ clipPath: "inset(0% 0% 0% 0% round 2.5rem)", rotate: 0 }}
+        transition={{ clipPath: transition("spatial", "slow"), rotate: transition("spatial", "slow") }}
+      >
         <KeycapsHero pressed={pressed} failed={!!error} />
         <motion.div
           className="login-hero-copy"
@@ -52,7 +58,7 @@ export function Login() {
           </p>
           <p className="login-tagline">Suas ofertas do Telegram, no instante em que aparecem.</p>
         </motion.div>
-      </aside>
+      </motion.aside>
 
       <main className="auth login-main">
         <motion.section
@@ -92,7 +98,7 @@ export function Login() {
               />
               <label htmlFor="username">Usuário</label>
             </div>
-            <div className="field label border has-peek">
+            <div className={`field label border has-peek${password && !show ? " shapes-on" : ""}`}>
               <input
                 id="password"
                 type={show ? "text" : "password"}
@@ -104,6 +110,7 @@ export function Login() {
                 onChange={(e) => setPassword(e.target.value)}
               />
               <label htmlFor="password">Senha</label>
+              <PasswordShapes length={password.length} hidden={show} />
               <button
                 type="button"
                 className="circle transparent small login-peek"

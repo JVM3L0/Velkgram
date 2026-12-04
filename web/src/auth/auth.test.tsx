@@ -149,3 +149,18 @@ test("logging out with a session that already ended still leaves", async () => {
   await user.click(screen.getByRole("button", { name: "Sair" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
 });
+
+test("the password shows as one shape per character, and the eye shows the text", async () => {
+  mockApi({ "GET /me": () => apiError(401, "unauthenticated", "Faça login") });
+  const { container } = renderApp("/login");
+  const user = userEvent.setup();
+  const field = await screen.findByLabelText("Senha", { exact: true });
+  await user.type(field, "abc123");
+  await waitFor(() => expect(container.querySelectorAll(".pw-shape")).toHaveLength(6));
+  expect(field).toHaveAttribute("type", "password"); // the real input stays for autofill and readers
+  expect(container.querySelector(".pw-shapes")).toHaveAttribute("aria-hidden", "true");
+  await user.click(screen.getByRole("button", { name: "Mostrar senha" }));
+  expect(field).toHaveAttribute("type", "text");
+  await user.clear(field);
+  await waitFor(() => expect(container.querySelectorAll(".pw-shape")).toHaveLength(0));
+});

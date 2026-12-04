@@ -73,3 +73,17 @@
   .login-tagline { font-size: 1.125rem; }
   .login-main { place-items: center; padding: 2rem; }
 }
+
+/* The password as shapes: the input keeps its text transparent while they show. */
+.login-card .field.shapes-on input { color: transparent; caret-color: var(--on-surface); }
+.pw-shapes {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 1rem 3.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pw-shape { flex: none; inline-size: 1.5rem; block-size: 1.5rem; overflow: visible; }
