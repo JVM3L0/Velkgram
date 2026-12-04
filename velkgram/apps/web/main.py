@@ -63,6 +63,7 @@ from velkgram.apps.web.api_support import (
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import get_conn, require_admin, require_user, start_session
 from velkgram.apps.web.nav import nav_items
+from velkgram.apps.web.spa import mount_spa
 from velkgram.apps.web.telegram_test import TelegramTester, Tester
 from velkgram.apps.web.theme import (
     THEME_COOKIE,
@@ -261,6 +262,7 @@ def create_app(
     clock: Clock | None = None,
     tester: Tester | None = None,
     push_sender: PushSender | None = None,
+    spa_dir: Path | None = None,
 ) -> FastAPI:
     settings = settings or load_settings(os.environ)
     if not settings.web_secret_key:
@@ -357,6 +359,7 @@ def create_app(
         )
 
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
+    mount_spa(app, spa_dir)
 
     def make_commands(conn: Database) -> UserCommands:
         return UserCommands(user_repo(conn), clock, hash_password, verify_password)
