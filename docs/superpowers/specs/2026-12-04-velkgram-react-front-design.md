@@ -114,6 +114,14 @@ the image box), and an animation never blocks input.
 Offline or an installable PWA (the push service worker stays on the Jinja side for now), SSR,
 the other screens (wishes, product page, coupons, alerts, admin, profile), async on the backend.
 
+## Amendment (2026-12-04, after the first slice)
+The first slice was built with its own Tailwind look and read as foreign next to the Jinja pages.
+Decision with the owner: **reproduce the Jinja screens faithfully** (same markup, classes and
+stylesheet) and add the Material 3 Expressive motion on top. So Tailwind is gone; the front uses
+the Jinja `velkgram.css` and Beer CSS (stylesheet only), copied from the backend by
+`pnpm sync:assets` with a drift test, plus the icon font and fonts. The "Design tokens" section
+above is superseded by those shared files. New screens copy the Jinja template's markup.
+
 ## Open points for the owner
 1. Mount at `/app` while both UIs exist, moving to `/` when the last Jinja page goes. (Proposed.)
 2. Keep the existing Google Sans Flex files (proposed) or switch the family.
