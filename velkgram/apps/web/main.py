@@ -26,6 +26,7 @@ import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
 from velkgram.accounts.api.router import build_auth_router
 from velkgram.accounts.api.router import build_profile_router as build_profile_api_router
+from velkgram.accounts.api.users import build_users_router as build_users_api_router
 from velkgram.accounts.web.router import build_profile_router, build_users_router
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
@@ -51,7 +52,11 @@ from velkgram.apps.storage import (
     wish_repo,
 )
 from velkgram.apps.web.api import build_api_router
-from velkgram.apps.web.api_support import install_api_errors, require_api_user
+from velkgram.apps.web.api_support import (
+    install_api_errors,
+    require_api_admin,
+    require_api_user,
+)
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
 from velkgram.apps.web.nav import nav_items
@@ -522,6 +527,15 @@ def create_app(
             make_repo=wish_repo,
             summaries=_api_wish_stats,
             on_deleted=_wish_deleted,
+        )
+    )
+    api.include_router(
+        build_users_api_router(
+            get_conn=get_conn,
+            admin_user=require_api_admin,
+            make_commands=make_commands,
+            make_repo=user_repo,
+            send_test_many=send_test_many,
         )
     )
     app.include_router(api)
