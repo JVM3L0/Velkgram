@@ -2,7 +2,9 @@ import { motion } from "motion/react";
 
 import type { OfferCard as Card } from "../api/types";
 import { Icon } from "../components/Icon";
+import { PressLink } from "../components/PressLink";
 import { CouponCode } from "./CouponCode";
+import { FollowButton } from "./FollowButton";
 import { formatPrice } from "../lib/format";
 import { Linkified } from "../lib/Linkified";
 import { relativeTime } from "../lib/relativeTime";
@@ -140,20 +142,18 @@ export function OfferCard({ card, now, stagger }: Props) {
       ) : null}
       <div className="offer-actions">
         {card.product_url ? (
-          <a className="button small border" href={card.product_url} rel="noopener noreferrer" target="_blank">
+          <PressLink className="button small border" href={card.product_url} rel="noopener noreferrer" target="_blank">
             <Icon name="shopping_bag" />
             <span>Produto</span>
-          </a>
+          </PressLink>
         ) : null}
         {card.link ? (
-          <a className="button small" href={card.link} rel="noopener noreferrer" target="_blank">
+          <PressLink className="button small" href={card.link} rel="noopener noreferrer" target="_blank">
             <Icon name="open_in_new" />
             <span>Abrir</span>
-          </a>
+          </PressLink>
         ) : null}
-        <a className="button circle tonal" href={followHref(card)} aria-label="Acompanhar" title="Acompanhar">
-          <Icon name="favorite" />
-        </a>
+        <FollowButton href={followHref(card)} />
       </div>
       {card.text ? (
         <details className="post-full">

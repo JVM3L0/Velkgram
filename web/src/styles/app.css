@@ -141,3 +141,53 @@
 .offer-skeleton .sk-chip { inline-size: 5rem; block-size: 1.5rem; }
 .offer-skeleton .sk-title { inline-size: 85%; block-size: 1.25rem; margin-block-start: 0.75rem; }
 .offer-skeleton .sk-price { inline-size: 45%; block-size: 1.75rem; margin-block-start: 0.75rem; }
+
+/* Navigation: the active pill is its own element, so it can slide between destinations. Beer
+   paints the active icon's background; that one is switched off and the pill takes over. */
+nav.bottom a > i, nav.left a > i { position: relative; z-index: 1; }
+nav.bottom a.active > i, nav.left a.active > i { background-color: transparent !important; }
+.nav-pill {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: 3.5rem;
+  block-size: 2rem;
+  border-radius: 2rem;
+  background-color: var(--secondary-container);
+  z-index: 0;
+}
+
+/* Pull to refresh: the indicator rides under the app bar. */
+.pull-indicator {
+  position: fixed;
+  inset-block-start: 4.5rem;
+  inset-inline-start: calc(50% - 1.5rem);
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 50%;
+  background-color: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: var(--elevate2, 0 2px 8px rgb(0 0 0 / 0.25));
+  pointer-events: none;
+}
+.pull-indicator .circle { margin: 0; }
+/* The pull owns the gesture at the top of the page: no browser overscroll refresh under it. */
+html { overscroll-behavior-y: contain; }
+
+/* Filter sheet: a grab handle on compact screens (the sheet drags down to close). */
+.filters-grab {
+  align-self: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 0.3125rem;
+  border-radius: 1rem;
+  background-color: var(--outline-variant);
+}
+@media (min-width: 600px) { .filters-grab { display: none; } }
+.filters-drag { align-self: stretch; display: grid; justify-items: center; padding-block: 0.25rem 0.5rem; margin-block: -0.5rem 0; touch-action: none; cursor: grab; }
+@media (min-width: 600px) { .filters-drag { display: none; } }
+.filters-panel-head { touch-action: none; }

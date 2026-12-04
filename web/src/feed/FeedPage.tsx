@@ -5,6 +5,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { FiltersForm, type View } from "./FiltersForm";
 import { LivePill } from "./LivePill";
+import { PullIndicator } from "./PullIndicator";
+import { usePullToRefresh } from "./usePullToRefresh";
 import { OfferCard } from "./OfferCard";
 import { SkeletonCards } from "./SkeletonCards";
 import { ToTop } from "./ToTop";
@@ -66,6 +68,8 @@ export function FeedPage() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  const pullState = usePullToRefresh(() => client.resetQueries({ queryKey: ["feed"] }));
+
   function showNew() {
     window.scrollTo({ top: 0, behavior: "smooth" });
     // Back to the first page only; its newest_cursor restarts the count from now.
@@ -78,6 +82,7 @@ export function FeedPage() {
 
   return (
     <div className="feed-page">
+      <PullIndicator {...pullState} />
       <h1>Ofertas</h1>
       <nav className="tabs feed-tabs" aria-label="Seções do feed">
         <Link to="/" className="active" aria-current="page">

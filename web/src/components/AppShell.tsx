@@ -33,22 +33,41 @@ const DESTINATIONS: Destination[] = [
   { href: "/status", label: "Status", icon: "monitor_heart", admin: true },
 ];
 
-function Nav({ className, admin }: { className: string; admin: boolean }) {
+function Nav({
+  className,
+  admin,
+  current,
+  onPick,
+}: {
+  className: "left" | "bottom";
+  admin: boolean;
+  /** The destination shown as active: the page we are on, or the one just tapped. */
+  current: string;
+  onPick: (href: string) => void;
+}) {
+  const { transition } = useMotion();
   return (
     <nav className={className} aria-label="Navegação principal">
       {DESTINATIONS.filter((d) => admin || !d.admin).map((d) => {
+        const active = d.href === current;
         const body = (
           <>
+            {active ? (
+              // One pill shared by every destination: it slides to the one that becomes active.
+              <motion.span layoutId={`nav-pill-${className}`} className="nav-pill" transition={transition("spatial", "default")} />
+            ) : null}
             <Icon name={d.icon} />
             <span>{d.label}</span>
           </>
         );
+        const props = { className: active ? "active" : undefined, "aria-current": active ? ("page" as const) : undefined };
         return d.here ? (
-          <Link key={d.href} to={d.href} className="active" aria-current="page">
+          <Link key={d.href} to={d.href} {...props} onClick={() => onPick(d.href)}>
             {body}
           </Link>
         ) : (
-          <a key={d.href} href={d.href}>
+          // Still a Jinja page: a full page load, but the pill starts sliding at the tap.
+          <a key={d.href} href={d.href} {...props} onClick={() => onPick(d.href)}>
             {body}
           </a>
         );
@@ -65,6 +84,7 @@ export function AppShell() {
   const client = useQueryClient();
   const { transition, distance } = useMotion();
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState("/");
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const admin = me.data?.user.role === "admin";
@@ -182,11 +202,11 @@ export function AppShell() {
           </form>
         </header>
 
-        <Nav className="left" admin={admin} />
+        <Nav className="left" admin={admin} current={picked} onPick={setPicked} />
         <main id="conteudo" className="has-page-title">
           <Outlet />
         </main>
-        <Nav className="bottom" admin={admin} />
+        <Nav className="bottom" admin={admin} current={picked} onPick={setPicked} />
       </div>
     </>
   );

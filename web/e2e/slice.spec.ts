@@ -163,3 +163,43 @@ test("reduced motion shows the feed without travel", async ({ browser }) => {
   expect(transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)").toBe(true);
   await context.close();
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("pulling down at the top refreshes the feed", async ({ page }) => {
+    await login(page);
+    await expect(page.locator("article[data-message-id]").first()).toBeVisible();
+    let feedRequests = 0;
+    page.on("request", (r) => r.url().includes("/api/v1/offers?") && !r.url().includes("/new") && feedRequests++);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: 195, y }],
+      });
+    await touch("touchStart", 200);
+    for (let y = 230; y <= 520; y += 30) await touch("touchMove", y);
+    await expect(page.locator(".pull-indicator")).toBeVisible();
+    await touch("touchEnd", 520);
+    await expect.poll(() => feedRequests, { timeout: 5000 }).toBeGreaterThan(0);
+    await page.screenshot({ path: "screens/pull.png" });
+  });
+
+  test("the filter sheet drags down to close", async ({ page }) => {
+    await login(page);
+    await page.getByRole("button", { name: "Filtros" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filtros" });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(700);
+    const grab = await page.locator(".filters-grab").boundingBox();
+    expect(grab).not.toBeNull();
+    const x = grab!.x + grab!.width / 2;
+    const y = grab!.y + grab!.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let d = 20; d <= 300; d += 40) await page.mouse.move(x, y + d);
+    await page.mouse.up();
+    await expect(sheet).toBeHidden({ timeout: 3000 });
+  });
+});

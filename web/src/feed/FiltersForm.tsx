@@ -1,8 +1,11 @@
+import { motion, useAnimationControls, useDragControls } from "motion/react";
 import { type FormEvent, useRef, useState } from "react";
 
 import type { Filters } from "../api/types";
 import { Icon } from "../components/Icon";
 import { parseReais, reaisText } from "../lib/format";
+import { useCompact } from "../lib/useCompact";
+import { useMotion } from "../motion/useMotion";
 import { type FeedFilters, NO_FILTERS } from "./filters";
 
 export type View = "cards" | "list";
@@ -23,6 +26,28 @@ interface Props {
  */
 export function FiltersForm({ filters, options, view, search, onSearch, onChange, onView }: Props) {
   const panel = useRef<HTMLDialogElement>(null);
+  const controls = useAnimationControls();
+  const drag = useDragControls();
+  const compact = useCompact();
+  const { transition, reduced } = useMotion();
+  const OFFSCREEN = 640; // px: far enough below the screen for any sheet
+
+  // Compact screens: a bottom sheet that rises on the spatial spring and goes down the same way,
+  // by the close button, the backdrop, Escape or a drag of the sheet itself.
+  function openPanel() {
+    const dialog = panel.current;
+    if (!dialog) return;
+    dialog.showModal();
+    controls.set({ y: reduced ? 0 : OFFSCREEN });
+    void controls.start({ y: 0, transition: transition("spatial", "default") });
+  }
+  async function closePanel() {
+    const dialog = panel.current;
+    if (!dialog?.open) return;
+    if (compact) await controls.start({ y: reduced ? 0 : OFFSCREEN, transition: transition("spatial", "default") });
+    dialog.close();
+    controls.set({ y: 0 });
+  }
   const set = (patch: Partial<FeedFilters>) => onChange({ ...filters, ...patch });
   const toggleStore = (key: string) =>
     set({
@@ -49,7 +74,7 @@ export function FiltersForm({ filters, options, view, search, onSearch, onChange
           className="filters-open"
           type="button"
           aria-haspopup="dialog"
-          onClick={() => panel.current?.showModal()}
+          onClick={openPanel}
         >
           <Icon name="tune" />
           <span>Filtros</span>
@@ -72,16 +97,34 @@ export function FiltersForm({ filters, options, view, search, onSearch, onChange
         </div>
       </div>
 
-      <dialog
+      <motion.dialog
         ref={panel}
         id="filters-panel"
         className="filters-panel"
         aria-label="Filtros"
-        onClick={(e) => e.target === panel.current && panel.current?.close()}
+        animate={controls}
+        drag={compact ? "y" : false}
+        dragControls={drag}
+        dragListener={false} // only the handle and the title drag it: the content keeps scrolling
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.7 }}
+        dragMomentum={false}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > 120 || info.velocity.y > 600) void closePanel();
+          else void controls.start({ y: 0, transition: transition("spatial", "fast") });
+        }}
+        onCancel={(e) => {
+          e.preventDefault(); // Escape: go down the same way as the other ways to close
+          void closePanel();
+        }}
+        onClick={(e) => e.target === panel.current && void closePanel()}
       >
-        <div className="filters-panel-head">
+        <div className="filters-drag" onPointerDown={(e) => compact && drag.start(e)}>
+          <div className="filters-grab" aria-hidden="true" />
+        </div>
+        <div className="filters-panel-head" onPointerDown={(e) => compact && e.target === e.currentTarget && drag.start(e)}>
           <h2>Filtros</h2>
-          <button className="circle transparent" type="button" aria-label="Fechar filtros" onClick={() => panel.current?.close()}>
+          <button className="circle transparent" type="button" aria-label="Fechar filtros" onClick={() => void closePanel()}>
             <Icon name="close" />
           </button>
         </div>
@@ -122,10 +165,10 @@ export function FiltersForm({ filters, options, view, search, onSearch, onChange
           <PriceField id="min" label="Mínimo (R$)" cents={filters.min} onCommit={(min) => set({ min })} />
           <PriceField id="max" label="Máximo (R$)" cents={filters.max} onCommit={(max) => set({ max })} />
         </div>
-        <button className="filters-done" type="button" onClick={() => panel.current?.close()}>
+        <button className="filters-done" type="button" onClick={() => void closePanel()}>
           Ver ofertas
         </button>
-      </dialog>
+      </motion.dialog>
     </form>
   );
 }

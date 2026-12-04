@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { FEED_STUBS, ME, OPTIONS, card, json, mockApi, renderApp } from "../test/utils";
@@ -271,4 +271,93 @@ test("while the first page loads the skeleton cards stand in", async () => {
   await screen.findByLabelText("Buscar ofertas");
   await waitFor(() => expect(container.querySelectorAll(".offer-skeleton")).toHaveLength(4));
   expect(screen.getByText("Carregando ofertas…")).toBeInTheDocument();
+});
+
+test("pulling down at the top refreshes the feed; a short pull does not", async () => {
+  const calls = mockApi({
+    ...base,
+    "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }),
+  });
+  renderApp("/");
+  await screen.findByText("Monitor Gamer 27");
+  const feedCalls = () => calls.filter((c) => c.startsWith("GET /offers?")).length;
+  const before = feedCalls();
+  const touch = (y: number) => ({ touches: [{ clientY: y }], cancelable: true });
+  // Too short: 60 px of finger is 30 px of pull, under the threshold.
+  fireEvent.touchStart(window, touch(0));
+  fireEvent.touchMove(window, touch(60));
+  fireEvent.touchEnd(window);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(feedCalls()).toBe(before);
+  // Far enough: 200 px of finger passes the threshold.
+  fireEvent.touchStart(window, touch(0));
+  fireEvent.touchMove(window, touch(200));
+  fireEvent.touchEnd(window);
+  await waitFor(() => expect(feedCalls()).toBe(before + 1));
+});
+
+test("a pull that starts below the top of the page does not refresh", async () => {
+  const calls = mockApi({
+    ...base,
+    "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }),
+  });
+  renderApp("/");
+  await screen.findByText("Monitor Gamer 27");
+  const before = calls.filter((c) => c.startsWith("GET /offers?")).length;
+  Object.defineProperty(window, "scrollY", { value: 300, configurable: true });
+  fireEvent.touchStart(window, { touches: [{ clientY: 0 }] });
+  fireEvent.touchMove(window, { touches: [{ clientY: 300 }], cancelable: true });
+  fireEvent.touchEnd(window);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(calls.filter((c) => c.startsWith("GET /offers?")).length).toBe(before);
+  Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+});
+
+test("the heart fills when Acompanhar is tapped", async () => {
+  mockApi({ ...base, "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }) });
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  const { container } = renderApp("/");
+  const user = userEvent.setup();
+  const follow = await screen.findByRole("link", { name: "Acompanhar" });
+  expect(container.querySelector("svg[data-followed]")).toBeNull();
+  await user.click(follow);
+  expect(container.querySelector("svg[data-followed]")).not.toBeNull();
+  await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("/wishes/new?name=")), { timeout: 2000 });
+});
+
+test("a modified click on Acompanhar is left to the browser", async () => {
+  mockApi({ ...base, "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }) });
+  const { container } = renderApp("/");
+  const follow = await screen.findByRole("link", { name: "Acompanhar" });
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+  act(() => {
+    follow.dispatchEvent(event);
+  });
+  expect(event.defaultPrevented).toBe(false);
+  expect(container.querySelector("svg[data-followed]")).toBeNull();
+});
+
+test("the active pill follows the tapped destination", async () => {
+  mockApi(base);
+  const { container } = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  const bottom = container.querySelector("nav.bottom") as HTMLElement;
+  expect(within(bottom).getByRole("link", { name: /Feed/ })).toHaveAttribute("aria-current", "page");
+  const wishes = within(bottom).getByRole("link", { name: /Desejos/ });
+  wishes.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot navigate
+  await userEvent.setup().click(wishes);
+  expect(wishes).toHaveAttribute("aria-current", "page");
+  expect(within(bottom).getByRole("link", { name: /Feed/ })).not.toHaveAttribute("aria-current");
+  expect(bottom.querySelectorAll(".nav-pill")).toHaveLength(1);
+});
+
+test("Escape closes the filter sheet", async () => {
+  mockApi(base);
+  renderApp("/");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Filtros" }));
+  const panel = await screen.findByRole("dialog", { name: "Filtros" });
+  fireEvent(panel, new Event("cancel", { cancelable: true }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
