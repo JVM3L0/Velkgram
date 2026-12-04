@@ -83,8 +83,9 @@ alternatives syntax stays inside the term strings, as today.
 | `GET /offers/new` | `/novidades` | count of offers newer than `since` (the live banner) |
 | `GET /offers/filters` | feed filter form | stores seen and channels, for the filter controls |
 | `GET /offers/{channel_id}/{message_id}` | `/produto/...` | the card plus the same-product history across stores |
-| `GET /coupons` | `/cupons` | query: `q`, `store[]`, `since`, `cursor`, `limit` |
+| `GET /coupons` | `/cupons` | query: `q`, `store[]`, `active` (default true: last 24 h), `cursor`, `limit` |
 | `GET /coupons/new` | `/cupons/novidades` | live count |
+| `GET /coupons/filters` | coupons filter form | stores that have coupons |
 | `GET /wishes/{id}/product` | `/wishes/{id}` | stats, chart points, first page of matches; query `range_days` |
 | `GET /wishes/{id}/matches` | `/wishes/{id}/matches` | paginated matches |
 | `GET /wishes/{id}/history` | `.../history` | retro run state |

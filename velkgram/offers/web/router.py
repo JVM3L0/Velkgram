@@ -16,7 +16,6 @@ from velkgram.accounts import User
 from velkgram.offers.domain.channel_page import is_telegram_cdn_url
 from velkgram.offers.domain.coupon import best_tier, coupon_title
 from velkgram.offers.domain.insight import PriceVerdict, price_insight
-from velkgram.offers.domain.lowest import CURRENT_WINDOW_DAYS, current_lowest, daily_lowest
 from velkgram.offers.domain.models import (
     CouponTier,
     MatchSource,
@@ -36,6 +35,7 @@ from velkgram.offers.ports.queries import (
     ProductHistory,
     StorePrice,
 )
+from velkgram.offers.services.product_page import product_series, store_summaries
 from velkgram.offers.web.chart import price_chart_responsive, sparkline_svg
 from velkgram.offers.web.format import (
     SQLITE_MAX_INT,
@@ -694,31 +694,21 @@ def build_router(
         return templates.TemplateResponse(request, "feed.html", context)
 
     def store_rows(offers: tuple[StorePrice, ...], now: datetime) -> list[StoreRow]:
-        by_store: dict[str, list[StorePrice]] = {}
-        for o in offers:  # oldest first
-            by_store.setdefault(o.store, []).append(o)
-        latest_cents = {s: history[-1].price_cents for s, history in by_store.items()}
-        cheapest = min(latest_cents.values(), default=0)
-        rows: list[StoreRow] = []
-        for store, history in by_store.items():
-            low = min(history, key=lambda o: (o.price_cents, o.posted_at))
-            last = history[-1]
-            rows.append(
-                StoreRow(
-                    store=STORE_NAMES.get(store, store),
-                    store_key=store,
-                    latest=brl(last.price_cents),
-                    lowest=brl(low.price_cents),
-                    lowest_when=low.posted_at.astimezone(tz).strftime("%d/%m/%Y"),
-                    offers=len(history),
-                    last_seen=relative_time(last.posted_at, now, tz),
-                    spark=Markup(sparkline_svg([o.price_cents for o in history][-40:])),
-                    href=safe_href(last.link),
-                    cheapest_now=last.price_cents == cheapest,
-                )
+        return [
+            StoreRow(
+                store=STORE_NAMES.get(r.store, r.store),
+                store_key=r.store,
+                latest=brl(r.latest_cents),
+                lowest=brl(r.lowest_cents),
+                lowest_when=r.lowest_at.astimezone(tz).strftime("%d/%m/%Y"),
+                offers=r.offers,
+                last_seen=relative_time(r.last_seen_at, now, tz),
+                spark=Markup(sparkline_svg(list(r.history_cents)[-40:])),
+                href=safe_href(r.link),
+                cheapest_now=r.cheapest_now,
             )
-        rows.sort(key=lambda r: latest_cents[r.store_key])
-        return rows
+            for r in store_summaries(offers)
+        ]
 
     def compare_context(
         channel_id: int, message_id: int, range_key: str, conn: Database
@@ -729,20 +719,8 @@ def build_router(
         if product is None:
             raise HTTPException(status_code=404, detail="Produto não encontrado")
         now = clock.now()
-        offers = [(o.posted_at, o.price_cents, o.store) for o in product.offers]
-        days = _RANGES[range_key]
-        since = None if days is None else now - timedelta(days=days)
-        current = current_lowest(offers, now, CURRENT_WINDOW_DAYS)
-        series = [PricePoint(t, c) for t, c in daily_lowest(offers, since)][-_MAX_POINTS:]
-        if current is not None and series and series[-1].price_cents != current:
-            series.append(PricePoint(now, current))  # the chart ends where the summary says we are
-        points = tuple(series)
-        stats = ProductStats(
-            lowest_cents=min((o[1] for o in offers), default=None),
-            avg_30d_cents=None,
-            last_cents=current,
-            match_count=len(offers),
-        )
+        series = product_series(product.offers, now, _RANGES[range_key])
+        stats, points = series.stats, series.points
         rows = store_rows(product.offers, now)
         return {
             "title": product.title,

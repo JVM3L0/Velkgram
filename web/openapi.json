@@ -134,6 +134,37 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InsightOut": {
+        "properties": {
+          "average_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cents"
+          },
+          "verdict": {
+            "enum": [
+              "below",
+              "average",
+              "above",
+              "unknown"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "average_cents"
+        ],
+        "title": "InsightOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "password": {
@@ -479,6 +510,195 @@
         "title": "PeerOut",
         "type": "object"
       },
+      "PricePointOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "price_cents"
+        ],
+        "title": "PricePointOut",
+        "type": "object"
+      },
+      "ProductOut": {
+        "properties": {
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "insight": {
+            "$ref": "#/components/schemas/InsightOut"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/StoreOfferOut"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "other_stores": {
+            "title": "Other Stores",
+            "type": "boolean"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PricePointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "range": {
+            "enum": [
+              "30",
+              "90",
+              "all"
+            ],
+            "title": "Range",
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/ProductStatsOut"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRowOut"
+            },
+            "title": "Stores",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id",
+          "message_id",
+          "title",
+          "store",
+          "range",
+          "stats",
+          "insight",
+          "points",
+          "stores",
+          "other_stores",
+          "offers"
+        ],
+        "title": "ProductOut",
+        "type": "object"
+      },
+      "ProductStatsOut": {
+        "properties": {
+          "current_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Cents"
+          },
+          "lowest_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Cents"
+          },
+          "offer_count": {
+            "title": "Offer Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lowest_cents",
+          "current_cents",
+          "offer_count"
+        ],
+        "title": "ProductStatsOut",
+        "type": "object"
+      },
+      "StoreOfferOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "store": {
+            "title": "Store",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store",
+          "store_name",
+          "price_cents",
+          "at",
+          "link",
+          "channel_id",
+          "message_id"
+        ],
+        "title": "StoreOfferOut",
+        "type": "object"
+      },
       "StoreOption": {
         "properties": {
           "key": {
@@ -495,6 +715,76 @@
           "name"
         ],
         "title": "StoreOption",
+        "type": "object"
+      },
+      "StoreRowOut": {
+        "properties": {
+          "cheapest_now": {
+            "title": "Cheapest Now",
+            "type": "boolean"
+          },
+          "history_cents": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "History Cents",
+            "type": "array"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "latest_cents": {
+            "title": "Latest Cents",
+            "type": "integer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "lowest_at": {
+            "format": "date-time",
+            "title": "Lowest At",
+            "type": "string"
+          },
+          "lowest_cents": {
+            "title": "Lowest Cents",
+            "type": "integer"
+          },
+          "offers": {
+            "title": "Offers",
+            "type": "integer"
+          },
+          "store": {
+            "title": "Store",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store",
+          "store_name",
+          "latest_cents",
+          "lowest_cents",
+          "lowest_at",
+          "offers",
+          "last_seen_at",
+          "history_cents",
+          "link",
+          "cheapest_now"
+        ],
+        "title": "StoreRowOut",
         "type": "object"
       },
       "UserOut": {
@@ -629,6 +919,215 @@
         "summary": "Logout",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/coupons": {
+      "get": {
+        "operationId": "coupons_api_v1_coupons_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "store",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coupons",
+        "tags": [
+          "offers",
+          "coupons"
+        ]
+      }
+    },
+    "/api/v1/coupons/filters": {
+      "get": {
+        "operationId": "coupon_filters_api_v1_coupons_filters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoreOption"
+                  },
+                  "title": "Response Coupon Filters Api V1 Coupons Filters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Coupon Filters",
+        "tags": [
+          "offers",
+          "coupons"
+        ]
+      }
+    },
+    "/api/v1/coupons/new": {
+      "get": {
+        "operationId": "coupons_new_api_v1_coupons_new_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "title": "Since",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "store",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coupons New",
+        "tags": [
+          "offers",
+          "coupons"
         ]
       }
     },
@@ -950,6 +1449,72 @@
           }
         },
         "summary": "Feed New",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/offers/{channel_id}/{message_id}": {
+      "get": {
+        "operationId": "product_api_v1_offers__channel_id___message_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "90",
+              "enum": [
+                "30",
+                "90",
+                "all"
+              ],
+              "title": "Range",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product",
         "tags": [
           "offers"
         ]

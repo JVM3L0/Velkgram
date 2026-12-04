@@ -1,7 +1,8 @@
 """`/offers`: the feed, its filters and the live count of new offers."""
 
 from collections.abc import Callable, Iterator
-from typing import Annotated
+from datetime import datetime, timedelta
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
@@ -11,26 +12,45 @@ from velkgram.offers.api.schemas import (
     CouponTierOut,
     FeedOut,
     FiltersOut,
+    InsightOut,
     NewCountOut,
     OfferCardOut,
     PeerOut,
+    PricePointOut,
+    ProductOut,
+    ProductStatsOut,
+    StoreOfferOut,
     StoreOption,
+    StoreRowOut,
 )
+from velkgram.offers.domain.insight import PriceVerdict, price_insight
 from velkgram.offers.domain.models import OfferKind
 from velkgram.offers.domain.title import STORE_TITLES
 from velkgram.offers.ports.queries import (
     NEWS_COUNT_CAP,
+    CouponFilter,
     FeedCursor,
     FeedFilter,
     OfferCard,
     OfferQueries,
     StorePrice,
 )
-from velkgram.offers.web.format import card_image, safe_href
+from velkgram.offers.services.product_page import product_series, store_summaries
+from velkgram.offers.web.format import SQLITE_MAX_INT, card_image, safe_href
+from velkgram.shared.api_errors import ApiError
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
 _ACTIVE_COUPON_HOURS = 24
+_RANGES: dict[str, int | None] = {"30": 30, "90": 90, "all": None}
+_OFFERS_SHOWN = 50
+_SPARK_POINTS = 40
+_VERDICTS: dict[PriceVerdict, Literal["below", "average", "above", "unknown"]] = {
+    PriceVerdict.below: "below",
+    PriceVerdict.average: "average",
+    PriceVerdict.above: "above",
+    PriceVerdict.unknown: "unknown",
+}
 MAX_PAGE = 100
 DEFAULT_PAGE = 30
 
@@ -179,6 +199,133 @@ def build_offers_router(
                 for i, n in sorted(names.items(), key=lambda kv: kv[1].casefold())
             ],
         )
+
+    def product_id(raw: str) -> int:
+        if not raw.lstrip("-").isdigit() or abs(int(raw)) > SQLITE_MAX_INT:
+            raise ApiError(404, "not_found", "Produto não encontrado")
+        return int(raw)
+
+    @router.get("/offers/{channel_id}/{message_id}", response_model=ProductOut)
+    def product(
+        channel_id: str,
+        message_id: str,
+        conn: Annotated[Database, Depends(get_conn)],
+        range_key: Annotated[Literal["30", "90", "all"], Query(alias="range")] = "90",
+    ) -> ProductOut:
+        channel, message = product_id(channel_id), product_id(message_id)
+        found = make_queries(conn).same_product(channel, message)
+        if found is None:
+            raise ApiError(404, "not_found", "Produto não encontrado")
+        now = clock.now()
+        series = product_series(found.offers, now, _RANGES[range_key])
+        insight = price_insight(series.stats.last_cents, [p.price_cents for p in series.points])
+        rows = store_summaries(found.offers)
+        return ProductOut(
+            channel_id=str(channel),
+            message_id=str(message),
+            title=found.title,
+            store=found.store,
+            range=range_key,
+            stats=ProductStatsOut(
+                lowest_cents=series.stats.lowest_cents,
+                current_cents=series.stats.last_cents,
+                offer_count=series.stats.match_count,
+            ),
+            insight=InsightOut(
+                verdict=_VERDICTS[insight.verdict], average_cents=insight.average_cents
+            ),
+            points=[
+                PricePointOut(at=p.posted_at, price_cents=p.price_cents) for p in series.points
+            ],
+            stores=[
+                StoreRowOut(
+                    store=r.store,
+                    store_name=STORE_TITLES.get(r.store, r.store),
+                    latest_cents=r.latest_cents,
+                    lowest_cents=r.lowest_cents,
+                    lowest_at=r.lowest_at,
+                    offers=r.offers,
+                    last_seen_at=r.last_seen_at,
+                    history_cents=list(r.history_cents[-_SPARK_POINTS:]),
+                    link=safe_href(r.link),
+                    cheapest_now=r.cheapest_now,
+                )
+                for r in rows
+            ],
+            other_stores=len(rows) > 1 or (len(rows) == 1 and rows[0].store != found.store),
+            offers=[
+                StoreOfferOut(
+                    store=o.store,
+                    store_name=STORE_TITLES.get(o.store, o.store),
+                    price_cents=o.price_cents,
+                    at=o.posted_at,
+                    link=safe_href(o.link),
+                    channel_id=str(o.channel_id),
+                    message_id=str(o.message_id),
+                )
+                for o in reversed(found.offers[-_OFFERS_SHOWN:])
+            ],
+        )
+
+    def coupon_filter(
+        queries: OfferQueries, now: datetime, q: str, stores: list[str], active: bool
+    ) -> CouponFilter:
+        known = queries.coupon_stores()
+        query = q.strip()
+        return CouponFilter(
+            q=query or None,
+            stores=tuple(dict.fromkeys(s for s in stores if s)),
+            since=now - timedelta(hours=_ACTIVE_COUPON_HOURS) if active else None,
+            q_stores=tuple(
+                s for s in known if query and query.casefold() in STORE_TITLES.get(s, s).casefold()
+            ),
+        )
+
+    @router.get("/coupons", response_model=FeedOut, tags=["coupons"])
+    def coupons(
+        conn: Annotated[Database, Depends(get_conn)],
+        q: str = "",
+        store: Annotated[list[str] | None, Query()] = None,
+        active: bool = True,
+        cursor: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = DEFAULT_PAGE,
+    ) -> FeedOut:
+        queries = make_queries(conn)
+        now = clock.now()
+        page = queries.coupons(
+            coupon_filter(queries, now, q, store or [], active), parse_cursor(cursor), limit
+        )
+        names = channel_names(conn)
+        newest = _cursor_of(page.cards[0]) if page.cards else render_cursor(now)
+        return FeedOut(
+            items=[card_out(c, names, {}) for c in page.cards],
+            next_cursor=encode_cursor(page.next_cursor)
+            if page.next_cursor and page.cards
+            else None,
+            newest_cursor=encode_cursor(newest),
+        )
+
+    @router.get("/coupons/new", response_model=NewCountOut, tags=["coupons"])
+    def coupons_new(
+        conn: Annotated[Database, Depends(get_conn)],
+        since: str,
+        q: str = "",
+        store: Annotated[list[str] | None, Query()] = None,
+        active: bool = True,
+    ) -> NewCountOut:
+        after = parse_cursor(since, field="since")
+        assert after is not None
+        queries = make_queries(conn)
+        flt = coupon_filter(queries, clock.now(), q, store or [], active)
+        count = queries.count_coupons_after(flt, after)
+        return NewCountOut(count=count, capped=count >= NEWS_COUNT_CAP)
+
+    @router.get("/coupons/filters", response_model=list[StoreOption], tags=["coupons"])
+    def coupon_filters(conn: Annotated[Database, Depends(get_conn)]) -> list[StoreOption]:
+        return [
+            StoreOption(key=s, name=STORE_TITLES.get(s, s))
+            for s in make_queries(conn).coupon_stores()
+        ]
 
     return router
 

@@ -85,3 +85,60 @@ class ChannelOption(BaseModel):
 class FiltersOut(BaseModel):
     stores: list[StoreOption]
     channels: list[ChannelOption]
+
+
+class ProductStatsOut(BaseModel):
+    lowest_cents: int | None
+    current_cents: int | None
+    """The cheapest of each store's latest price in the recent window."""
+    offer_count: int
+
+
+class InsightOut(BaseModel):
+    verdict: Literal["below", "average", "above", "unknown"]
+    average_cents: int | None
+
+
+class PricePointOut(BaseModel):
+    at: datetime
+    price_cents: int
+
+
+class StoreRowOut(BaseModel):
+    store: str
+    store_name: str
+    latest_cents: int
+    lowest_cents: int
+    lowest_at: datetime
+    offers: int
+    last_seen_at: datetime
+    history_cents: list[int]
+    """Prices in posting order (up to the last 40), for a sparkline."""
+    link: str | None
+    cheapest_now: bool
+
+
+class StoreOfferOut(BaseModel):
+    store: str
+    store_name: str
+    price_cents: int
+    at: datetime
+    link: str | None
+    channel_id: str
+    message_id: str
+
+
+class ProductOut(BaseModel):
+    channel_id: str
+    message_id: str
+    title: str
+    store: str | None
+    range: Literal["30", "90", "all"]
+    stats: ProductStatsOut
+    insight: InsightOut
+    points: list[PricePointOut]
+    stores: list[StoreRowOut]
+    other_stores: bool
+    """True when the product is sold in a store other than the offer's own."""
+    offers: list[StoreOfferOut]
+    """The latest offers across stores, newest first (up to 50)."""
