@@ -61,14 +61,14 @@ function shuffled(n: number): number[] {
  * the same). Purely visual: the real <input> stays underneath for typing, autofill and screen
  * readers, with its text made transparent while the shapes show.
  */
-export function PasswordShapes({ length, hidden }: { length: number; hidden: boolean }) {
-  const { transition, distance } = useMotion();
+export function PasswordShapes({ length, hidden, focused }: { length: number; hidden: boolean; focused: boolean }) {
+  const { transition, distance, reduced } = useMotion();
   const [order] = useState(() => shuffled(SHAPES.length));
   const row = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (row.current) row.current.scrollLeft = row.current.scrollWidth; // keep the newest in view
-  }, [length]);
+  }, [length, focused]);
 
   return (
     <motion.div
@@ -102,6 +102,15 @@ export function PasswordShapes({ length, hidden }: { length: number; hidden: boo
           );
         })}
       </AnimatePresence>
+      {focused ? (
+        // The input's own caret would sit where its (transparent) dots end, not after the shapes,
+        // so the caret is drawn here. The blink is a plain keyframe loop: it is not a movement.
+        <motion.span
+          className="pw-caret"
+          animate={{ opacity: reduced ? 1 : [1, 1, 0, 0] }}
+          transition={{ repeat: Infinity, duration: 1, times: [0, 0.5, 0.5, 1], ease: "linear" }}
+        />
+      ) : null}
     </motion.div>
   );
 }

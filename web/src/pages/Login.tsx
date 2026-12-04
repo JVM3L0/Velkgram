@@ -16,6 +16,7 @@ export function Login() {
   const location = useLocation();
   const { transition, distance, reduced } = useMotion();
   const [show, setShow] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState<number | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -107,10 +108,12 @@ export function Login() {
                 required
                 aria-invalid={error ? true : undefined}
                 value={password}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <label htmlFor="password">Senha</label>
-              <PasswordShapes length={password.length} hidden={show} />
+              <PasswordShapes length={password.length} hidden={show} focused={focused} />
               <button
                 type="button"
                 className="circle transparent small login-peek"

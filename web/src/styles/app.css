@@ -75,15 +75,16 @@
 }
 
 /* The password as shapes: the input keeps its text transparent while they show. */
-.login-card .field.shapes-on input { color: transparent; caret-color: var(--on-surface); }
+.login-card .field.shapes-on input { color: transparent; caret-color: transparent; }
 .pw-shapes {
   position: absolute;
   inset-block: 0;
   inset-inline: 1rem 3.5rem;
   display: flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0.0625rem;
   overflow: hidden;
   pointer-events: none;
 }
-.pw-shape { flex: none; inline-size: 1.5rem; block-size: 1.5rem; overflow: visible; }
+.pw-shape { flex: none; inline-size: 1.125rem; block-size: 1.125rem; overflow: visible; }
+.pw-caret { flex: none; inline-size: 2px; block-size: 1.25rem; margin-inline-start: 0.125rem; border-radius: 1px; background-color: var(--on-surface); }
