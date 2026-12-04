@@ -7,3 +7,75 @@
 .theme-menu-wrap .vg-menu[hidden] { display: none; }
 .live { min-block-size: 0; }
 .status-line { padding: 1.5rem; text-align: center; color: var(--on-surface-variant); }
+
+/* ---- Login ---- */
+.login-page {
+  position: relative;
+  display: grid;
+  min-block-size: 100dvh;
+  place-items: center;
+  overflow: hidden;
+}
+.login-backdrop { position: absolute; inset: 0; pointer-events: none; }
+/* Pastel shapes of the brand, as translucent fills (the entrance animates opacity, so the
+   translucency lives in the colour, not in `opacity`). */
+.login-shape { position: absolute; display: block; }
+.login-shape-a {
+  inset: 10% auto auto 7%;
+  inline-size: min(30vw, 17rem);
+  aspect-ratio: 1;
+  border-radius: 3rem;
+  background-color: color-mix(in srgb, var(--primary-container) 60%, transparent);
+  rotate: -12deg;
+}
+.login-shape-b {
+  inset: auto 6% 9% auto;
+  inline-size: min(34vw, 21rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--secondary-container) 55%, transparent);
+}
+.login-shape-c {
+  inset: 16% 14% auto auto;
+  inline-size: min(14vw, 8rem);
+  aspect-ratio: 1;
+  border-radius: 2rem;
+  background-color: color-mix(in srgb, var(--tertiary-container) 60%, transparent);
+  rotate: 14deg;
+}
+@media (max-width: 599.98px) {
+  .login-shape-a { inline-size: 9rem; inset: 4% auto auto -2rem; }
+  .login-shape-b { inline-size: 11rem; inset: auto -3rem 3% auto; }
+  .login-shape-c { inline-size: 4.5rem; inset: 12% 8% auto auto; }
+}
+.login-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 1rem;
+}
+.login-mark { border-radius: 1.25rem; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.login-main .login-card {
+  inline-size: 100%;
+  gap: 1.25rem;
+  padding: 2rem 1.5rem 1.75rem;
+  border-radius: 2rem;
+  background-color: var(--surface-container-low);
+  border-color: var(--outline-variant);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.1);
+}
+.login-main .login-brand { color: var(--on-surface); font-size: 1.125rem; opacity: 0.7; }
+.login-main .login-card h1 { font-size: 2rem; letter-spacing: -0.02em; margin-block: -0.5rem -0.75rem; }
+.login-lead { color: var(--on-surface-variant); line-height: 1.4; }
+.login-card .stack button.login-submit { box-sizing: border-box; min-block-size: 3.5rem; inline-size: 100%; margin: 0; font-weight: 600; }
+.login-card .field.has-peek input { padding-inline-end: 3.25rem; }
+.login-peek {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.5rem;
+  translate: 0 -50%;
+  margin: 0;
+}

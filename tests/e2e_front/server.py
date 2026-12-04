@@ -57,7 +57,7 @@ def _seed(db: Path, now: datetime) -> None:
         conn.close()
 
 
-def main(dist: Path) -> None:
+def main(dist: Path, port: int = PORT) -> None:
     workdir = Path(tempfile.mkdtemp(prefix="velkgram-e2e-"))
     db = workdir / "e2e.db"
     now = datetime.now(UTC).replace(microsecond=0)
@@ -89,8 +89,24 @@ def main(dist: Path) -> None:
             conn.close()
         return Response(status_code=204)
 
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    print(
+        "\nVelkgram local: fictional data in a temporary database; no collector, no Telegram,"
+        " nothing leaves this machine.\n"
+        f"  Jinja pages  http://127.0.0.1:{port}/\n"
+        f"  React front  http://127.0.0.1:{port}/app/   (rebuild with `pnpm build` in web/)\n"
+        f"  login        admin / {PASSWORD}\n"
+        f"  live reload  cd web && VELKGRAM_BACKEND=http://127.0.0.1:{port} pnpm dev\n",
+        flush=True,
+    )
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("web/dist"))
+    args = sys.argv[1:]
+    port = int(args[args.index("--port") + 1]) if "--port" in args else PORT
+    paths = [
+        a
+        for i, a in enumerate(args)
+        if not a.startswith("--") and (i == 0 or args[i - 1] != "--port")
+    ]
+    main(Path(paths[0]) if paths else Path("web/dist"), port)

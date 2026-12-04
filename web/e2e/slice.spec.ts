@@ -8,8 +8,8 @@ const VIEWPORTS = [
 
 async function login(page: Page) {
   await page.goto("login");
-  await page.getByLabel("Usuário").fill("admin");
-  await page.getByLabel("Senha").fill("secret");
+  await page.getByLabel("Usuário", { exact: true }).fill("admin");
+  await page.getByLabel("Senha", { exact: true }).fill("secret");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByLabel("Buscar ofertas")).toBeVisible();
 }
@@ -17,8 +17,8 @@ async function login(page: Page) {
 test("an anonymous visit lands on the login, and a wrong password is explained", async ({ page }) => {
   await page.goto("");
   await expect(page).toHaveURL(/\/app\/login$/);
-  await page.getByLabel("Usuário").fill("admin");
-  await page.getByLabel("Senha").fill("errada");
+  await page.getByLabel("Usuário", { exact: true }).fill("admin");
+  await page.getByLabel("Senha", { exact: true }).fill("errada");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("alert")).toContainText("Usuário ou senha incorretos");
 });
@@ -50,6 +50,7 @@ for (const vp of VIEWPORTS) {
   test(`layout holds at ${vp.name}px and the screens are captured`, async ({ page }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto("login");
+    await page.waitForTimeout(1200); // let the entrance springs settle
     await page.screenshot({ path: `screens/login-${vp.name}.png` });
     await login(page);
     await expect(page.locator("article[data-message-id]").first()).toBeVisible();

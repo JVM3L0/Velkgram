@@ -186,6 +186,16 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm e2e                       # Playwright against a seeded real backend (needs `uv sync`)
 ```
 
+To look at it yourself, entirely local (fictional data in a temporary database, no collector, no
+Telegram, no network):
+
+```bash
+cd web && pnpm build && cd ..
+uv run python -m tests.e2e_front.server web/dist        # http://127.0.0.1:8765/app/  (admin / secret)
+# live reload while editing the front, in another terminal:
+cd web && VELKGRAM_BACKEND=http://127.0.0.1:8765 pnpm dev   # http://localhost:5173/app/
+```
+
 Types come from `web/openapi.json` (`pnpm gen:api`; `uv run python -m velkgram.apps.openapi_dump`
 refreshes the contract itself).
 
