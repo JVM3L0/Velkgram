@@ -11,6 +11,8 @@ The code today is **SQLite + plain SQL + per-module `.sql` migrations + server-r
 2. **Async** (asyncpg), bottom-up and one module at a time, only after step 1 is stable.
 3. A versioned **`/api/v1`** (OpenAPI) and a separate **React + Vite + TypeScript front** in `web/`, served from the same origin as the API; Jinja pages stay until each is replaced.
 
+**Front layout (decided 2026-12-04):** `web/` stays in this repo (no separate repository) but is isolated from the backend: its own toolchain (`package.json`, lockfile, lint, tests), no Python imports it and it imports nothing from `velkgram/`; the only contract between them is the `/api/v1` OpenAPI schema (front types are generated from it). The Docker build gets a Node stage that outputs static files the backend serves; CI runs front and backend jobs independently, path-filtered. The empty `JVM3L0/Velkgram-Entrypoints` repo is unused.
+
 **Status (2026-12-03):** step 1 is implemented behind `DATABASE_URL` (Postgres adapters, Alembic, `velkgram migrate-data`, `velkgram backup`, `apps/storage.py` picks the backend); SQLite is still the default and its adapters stay until the production cutover is confirmed (plan Task 12). Plan: `docs/superpowers/plans/2026-12-03-velkgram-postgres-migration.md`. Postgres tests need `DATABASE_URL_TEST` (see README).
 
 Until a plan task says otherwise, existing code keeps following the SQLite rules in the skills; new migration work follows the target. Spec and plans: `docs/superpowers/`. If the code and these notes disagree, say so; don't pick silently.
