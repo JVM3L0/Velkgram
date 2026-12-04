@@ -129,3 +129,24 @@ def test_every_write_needs_a_session_and_the_header(tmp_path: Path) -> None:
         assert no_header.status_code == 403, path
         no_session = anonymous.request(method, path, json=body, headers=CSRF)
         assert no_session.status_code == 401, path
+
+
+def test_changing_the_password_ends_the_other_sessions_but_not_this_one(
+    tmp_path: Path, ana: TestClient
+) -> None:
+    elsewhere = make_user_client(tmp_path, "ana")
+    assert elsewhere.get("/api/v1/me").status_code == 200
+    changed = _put(ana, "password", {"current": "senha-forte-1", "new": "outra-senha-forte-2"})
+    assert changed.status_code == 204
+    assert ana.get("/api/v1/me").status_code == 200
+    stale = elsewhere.get("/api/v1/me")
+    assert stale.status_code == 401 and stale.json()["error"]["code"] == "unauthenticated"
+
+
+def test_an_admin_password_reset_ends_that_users_sessions(tmp_path: Path) -> None:
+    admin = make_client(tmp_path)
+    ana = make_user_client(tmp_path, "ana")
+    user_id = ana.get("/api/v1/me").json()["user"]["id"]
+    reset = admin.post(f"/api/v1/users/{user_id}/password-reset", headers=CSRF)
+    assert reset.status_code == 200
+    assert ana.get("/api/v1/me").status_code == 401

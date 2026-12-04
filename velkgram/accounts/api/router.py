@@ -52,7 +52,7 @@ def build_auth_router(
     current_user: Callable[..., User],
     make_commands: Callable[[Database], UserCommands],
     attempt_login: Callable[[Callable[[], bool], str], LoginOutcome],
-    session_key: str,
+    start_session: Callable[[Request, User], None],
     theme_of: Callable[[Request], str],
     push_available: bool,
 ) -> APIRouter:
@@ -80,8 +80,7 @@ def build_auth_router(
             )
         if outcome == "fail":
             raise ApiError(401, "invalid_credentials", "Usuário ou senha incorretos")
-        request.session.clear()  # never keep another account's session data
-        request.session[session_key] = found[0].id
+        start_session(request, found[0])
         return user_out(found[0])
 
     @router.post("/auth/logout", status_code=204, tags=["auth"])
@@ -106,6 +105,7 @@ def build_profile_router(
     current_user: Callable[..., User],
     make_commands: Callable[[Database], UserCommands],
     send_test: Callable[[int], Awaitable[str | None]],
+    start_session: Callable[[Request, User], None],
     apply_theme: Callable[[Response, str], None],
 ) -> APIRouter:
     """`PUT /me/telegram|password|theme` and `POST /me/telegram/test`: the user's own settings."""
@@ -127,6 +127,7 @@ def build_profile_router(
     @router.put("/me/password", status_code=204)
     def change_password(
         body: PasswordIn,
+        request: Request,
         conn: Annotated[Database, Depends(get_conn)],
         user: Annotated[User, Depends(current_user)],
     ) -> Response:
@@ -140,6 +141,9 @@ def build_profile_router(
             raise ApiError(
                 400, "invalid_password", exc.message_pt, {"new": exc.message_pt}
             ) from exc
+        renewed = commands.authenticate(user.username, body.new)
+        if renewed is not None:
+            start_session(request, renewed)  # this session survives; every other one ends
         return Response(status_code=204)
 
     @router.post("/me/telegram/test", response_model=SentOut)

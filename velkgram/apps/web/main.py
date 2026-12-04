@@ -23,7 +23,7 @@ import velkgram.channels.web as channels_web
 import velkgram.ingestion.web as ingestion_web
 import velkgram.offers.web as offers_web
 import velkgram.wishlist.web as wishlist_web
-from velkgram.accounts import UserCommands, ensure_admin
+from velkgram.accounts import User, UserCommands, ensure_admin
 from velkgram.accounts.api.router import build_auth_router
 from velkgram.accounts.api.router import build_profile_router as build_profile_api_router
 from velkgram.accounts.api.users import build_users_router as build_users_api_router
@@ -61,7 +61,7 @@ from velkgram.apps.web.api_support import (
     require_api_user,
 )
 from velkgram.apps.web.auth import hash_password, verify_password
-from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
+from velkgram.apps.web.deps import get_conn, require_admin, require_user, start_session
 from velkgram.apps.web.nav import nav_items
 from velkgram.apps.web.telegram_test import TelegramTester, Tester
 from velkgram.apps.web.theme import (
@@ -308,12 +308,12 @@ def create_app(
         password: str = Form(""),
     ) -> Response:
         commands = UserCommands(user_repo(conn), clock, hash_password, verify_password)
-        found: list[int] = []
+        found: list[User] = []
 
         def verify() -> bool:
             user = commands.authenticate(username, password)
             if user is not None and user.id is not None:
-                found.append(user.id)
+                found.append(user)
             return bool(found)
 
         outcome = throttle.attempt(verify, key=username.strip().lower()[:64])
@@ -331,8 +331,7 @@ def create_app(
                 {"error": "Usuário ou senha incorretos"},
                 status_code=401,
             )
-        request.session.clear()  # never keep another account's session data
-        request.session[SESSION_KEY] = found[0]
+        start_session(request, found[0])
         return RedirectResponse("/", status_code=303)
 
     @app.post("/logout")
@@ -397,6 +396,7 @@ def create_app(
             templates=templates,
             make_commands=make_commands,
             send_test=send_test,
+            start_session=start_session,
         ),
         prefix="/perfil",
         dependencies=[Depends(require_user)],
@@ -493,7 +493,7 @@ def create_app(
             current_user=require_api_user,
             make_commands=make_commands,
             attempt_login=lambda verify, key: throttle.attempt(verify, key=key),
-            session_key=SESSION_KEY,
+            start_session=start_session,
             theme_of=lambda request: request.cookies.get(THEME_COOKIE, "system"),
             push_available=settings.push_enabled,
         )
@@ -524,6 +524,7 @@ def create_app(
             current_user=require_api_user,
             make_commands=make_commands,
             send_test=send_test,
+            start_session=start_session,
             apply_theme=_apply_theme,
         )
     )

@@ -4,6 +4,7 @@ from velkgram.accounts.domain.models import (
     InvalidUser,
     Role,
     User,
+    session_stamp,
     validate_password,
     validate_username,
 )
@@ -17,6 +18,7 @@ __all__ = [
     "UserCommands",
     "UserRepository",
     "ensure_admin",
+    "session_stamp",
     "validate_password",
     "validate_username",
 ]

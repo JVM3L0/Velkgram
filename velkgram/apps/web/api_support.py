@@ -12,8 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from velkgram.accounts import Role, User
-from velkgram.apps.storage import user_repo
-from velkgram.apps.web.deps import SESSION_KEY, get_conn
+from velkgram.apps.web.deps import get_conn, session_user
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.db import Database
 
@@ -93,14 +92,24 @@ def csrf_guard(request: Request) -> None:
         raise ApiError(403, "csrf", "Requisição recusada")
 
 
+async def reject_nul(request: Request) -> None:
+    """A NUL character in the path, query or JSON body is a 400.
+
+    Postgres text cannot hold it (the driver raises, which would be a 500), and no field of
+    this API can legitimately contain one.
+    """
+    if "\x00" in request.url.path or "\x00" in request.url.query or "%00" in request.url.query:
+        raise ApiError(400, "validation", "Dados inválidos")
+    body = await request.body()
+    if b"\x00" in body or b"\\u0000" in body.lower():
+        raise ApiError(400, "validation", "Dados inválidos")
+
+
 def require_api_user(request: Request, conn: Annotated[Database, Depends(get_conn)]) -> User:
     """The logged-in user (re-read on every call), or a JSON 401, never a redirect."""
-    user_id = request.session.get(SESSION_KEY)
-    user = user_repo(conn).get(user_id) if isinstance(user_id, int) else None
-    if user is None or not user.enabled or not user.password_hash:
-        request.session.clear()
+    user = session_user(request, conn)
+    if user is None:
         raise ApiError(401, "unauthenticated", "Faça login para continuar")
-    request.state.user = user
     return user
 
 
@@ -119,6 +128,7 @@ __all__ = [
     "csrf_guard",
     "error_body",
     "install_api_errors",
+    "reject_nul",
     "require_api_admin",
     "require_api_user",
 ]

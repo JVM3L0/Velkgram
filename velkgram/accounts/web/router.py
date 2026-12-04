@@ -33,6 +33,7 @@ def build_profile_router(
     templates: Jinja2Templates,
     make_commands: Callable[[Database], UserCommands],
     send_test: Callable[[int], Awaitable[str | None]],
+    start_session: Callable[[Request, User], None],
 ) -> APIRouter:
     router = APIRouter()
 
@@ -84,6 +85,9 @@ def build_profile_router(
             commands.set_password(user.id or 0, new)
         except InvalidUser as exc:
             return page(request, user, error=exc.message_pt)
+        renewed = commands.authenticate(user.username, new)
+        if renewed is not None:
+            start_session(request, renewed)  # this session survives; every other one ends
         return RedirectResponse("/perfil?ok=senha", status_code=303)
 
     @router.post("/teste")

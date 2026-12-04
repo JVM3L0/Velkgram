@@ -197,3 +197,14 @@ def test_an_oversized_search_is_refused(tmp_path: Path) -> None:
     client = _client(tmp_path)
     assert client.get("/api/v1/offers", params={"q": "x" * 201}).status_code == 400
     assert client.get("/api/v1/coupons", params={"q": "x" * 201}).status_code == 400
+
+
+def test_a_price_filter_beyond_64_bits_is_a_400_not_a_crash(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    too_big = str(2**63)
+    for url in (
+        f"/api/v1/offers?min={too_big}",
+        f"/api/v1/offers?max={too_big}",
+        f"/api/v1/offers/new?since=x&min={too_big}",
+    ):
+        assert client.get(url).status_code == 400

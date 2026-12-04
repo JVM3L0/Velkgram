@@ -34,7 +34,7 @@ from velkgram.offers.ports.queries import (
 from velkgram.offers.services.product_page import product_series, store_summaries
 from velkgram.offers.web.format import safe_href
 from velkgram.shared.api_errors import ApiError
-from velkgram.shared.api_ids import parse_id
+from velkgram.shared.api_ids import MAX_ID, parse_id
 from velkgram.shared.db import Database
 from velkgram.shared.ports import Clock
 
@@ -84,8 +84,8 @@ def build_offers_router(
     def feed(
         conn: Annotated[Database, Depends(get_conn)],
         q: Annotated[str, Query(max_length=200)] = "",
-        min_cents: Annotated[int | None, Query(alias="min", ge=0)] = None,
-        max_cents: Annotated[int | None, Query(alias="max", ge=0)] = None,
+        min_cents: Annotated[int | None, Query(alias="min", ge=0, le=MAX_ID)] = None,
+        max_cents: Annotated[int | None, Query(alias="max", ge=0, le=MAX_ID)] = None,
         store: Annotated[list[str] | None, Query()] = None,
         priced: bool = False,
         channel: str | None = None,
@@ -115,8 +115,8 @@ def build_offers_router(
         conn: Annotated[Database, Depends(get_conn)],
         since: str,
         q: Annotated[str, Query(max_length=200)] = "",
-        min_cents: Annotated[int | None, Query(alias="min", ge=0)] = None,
-        max_cents: Annotated[int | None, Query(alias="max", ge=0)] = None,
+        min_cents: Annotated[int | None, Query(alias="min", ge=0, le=MAX_ID)] = None,
+        max_cents: Annotated[int | None, Query(alias="max", ge=0, le=MAX_ID)] = None,
         store: Annotated[list[str] | None, Query()] = None,
         priced: bool = False,
         channel: str | None = None,

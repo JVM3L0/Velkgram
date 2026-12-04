@@ -1,5 +1,6 @@
 """User accounts: the model and its validation rules."""
 
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -30,6 +31,11 @@ class User:
     telegram_chat_id: int | None
     enabled: bool
     created_at: datetime
+
+
+def session_stamp(password_hash: str) -> str:
+    """A fingerprint of the password hash kept in the session: a new password ends old sessions."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
 
 
 def validate_username(raw: str) -> str:

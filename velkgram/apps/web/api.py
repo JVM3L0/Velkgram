@@ -8,7 +8,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse
 
 from velkgram.accounts import User
-from velkgram.apps.web.api_support import API_PREFIX, csrf_guard
+from velkgram.apps.web.api_support import API_PREFIX, csrf_guard, reject_nul
 
 
 def build_api_router(
@@ -20,7 +20,7 @@ def build_api_router(
     `current_user` guard it also serves the schema to logged-in users, and the Swagger UI when
     `docs` is on (off in production).
     """
-    router = APIRouter(prefix=API_PREFIX, dependencies=[Depends(csrf_guard)])
+    router = APIRouter(prefix=API_PREFIX, dependencies=[Depends(csrf_guard), Depends(reject_nul)])
     if current_user is None:
         return router
     guard = [Depends(current_user)]

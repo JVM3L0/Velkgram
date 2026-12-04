@@ -185,3 +185,29 @@ def test_a_declared_oversized_body_is_refused_and_small_ones_pass(client: TestCl
     assert big.status_code == 413
     ok = client.post("/api/v1/probe/write", json={"count": 1}, headers=CSRF)
     assert ok.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("get", "/api/v1/offers?q=a%00b", None),
+        ("post", "/api/v1/auth/login", '{"username": "a\\u0000", "password": "x"}'),
+        ("post", "/api/v1/wishes", '{"name": "a\\u0000b", "required_terms": ["x"]}'),
+    ],
+)
+def test_a_nul_character_is_a_400_not_a_server_error(
+    tmp_path: Path, method: str, url: str, body: str | None
+) -> None:
+    client = make_client(tmp_path)
+    headers = {**CSRF, "Content-Type": "application/json"}
+    r = client.request(method, url, content=body, headers=headers)
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "validation"
+
+
+def test_the_login_still_accepts_a_normal_json_body_through_the_nul_check(tmp_path: Path) -> None:
+    client = make_client(tmp_path, login=False)
+    r = client.post(
+        "/api/v1/auth/login", json={"username": "admin", "password": PASSWORD}, headers=CSRF
+    )
+    assert r.status_code == 200
