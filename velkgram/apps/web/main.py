@@ -49,6 +49,7 @@ from velkgram.apps.storage import (
     wish_repo,
 )
 from velkgram.apps.web.api import build_api_router
+from velkgram.apps.web.api_support import install_api_errors
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
 from velkgram.apps.web.nav import nav_items
@@ -460,5 +461,6 @@ def create_app(
         ),
         dependencies=[Depends(require_user)],
     )
+    install_api_errors(app)
     app.include_router(build_api_router())
     return app
