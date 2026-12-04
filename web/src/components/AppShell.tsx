@@ -7,6 +7,7 @@ import type { Theme } from "../api/types";
 import { useLogout, useSetTheme } from "../auth/useAuth";
 import { useMe } from "../auth/useMe";
 import { useMotion } from "../motion/useMotion";
+import { PushBanner } from "../push";
 import { Icon } from "./Icon";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -186,6 +187,7 @@ export function AppShell() {
 
         <Nav className="left" admin={admin} current={current} />
         <main id="conteudo" className="has-page-title">
+          <PushBanner />
           <Outlet />
         </main>
         <Nav className="bottom" admin={admin} current={current} />
