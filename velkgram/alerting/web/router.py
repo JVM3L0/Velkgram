@@ -15,7 +15,7 @@ from velkgram.shared.db import Database
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 50
-_STATUS_PT = {
+STATUS_PT = {
     AlertStatus.sent: "enviado",
     AlertStatus.failed: "falhou",
     AlertStatus.pending: "pendente",
@@ -23,12 +23,12 @@ _STATUS_PT = {
 }
 
 
-_ERROR_NOTES = {
+ERROR_NOTES = {
     "no_chat": "Telegram não configurado: informe o seu id em Perfil para receber alertas",
 }
 
 
-def _coupon_codes(alert: Alert) -> list[str]:
+def coupon_codes(alert: Alert) -> list[str]:
     """Codes live after the third ':' of the `wcc:<wish>:<store>:<codes>` dedup key."""
     if alert.kind is not AlertKind.coupon:
         return []
@@ -47,6 +47,16 @@ def _parse_page(raw: str | None) -> int:
     return page if page >= 1 else 1
 
 
+def offer_pair(alert: Alert) -> tuple[int, int]:
+    if (
+        alert.kind is AlertKind.coupon
+        and alert.offer_channel_id is not None
+        and alert.offer_message_id is not None
+    ):
+        return alert.offer_channel_id, alert.offer_message_id
+    return alert.channel_id, alert.message_id
+
+
 def build_router(
     *,
     get_conn: Callable[..., Iterator[Database]],
@@ -61,15 +71,6 @@ def build_router(
     ) = None,
 ) -> APIRouter:
     router = APIRouter()
-
-    def offer_pair(alert: Alert) -> tuple[int, int]:
-        if (
-            alert.kind is AlertKind.coupon
-            and alert.offer_channel_id is not None
-            and alert.offer_message_id is not None
-        ):
-            return alert.offer_channel_id, alert.offer_message_id
-        return alert.channel_id, alert.message_id
 
     def lookup_links(conn: Database, alerts: Sequence[Alert]) -> dict[tuple[int, int], str]:
         if product_links is None or not alerts:
@@ -88,7 +89,7 @@ def build_router(
     ) -> dict[str, object]:
         return {
             "status": alert.status.value,
-            "status_label": _STATUS_PT[alert.status],
+            "status_label": STATUS_PT[alert.status],
             "dedup_keys": len(alert.dedup_keys),
             "price": None if alert.price_cents is None else format_brl(alert.price_cents),
             "latency_telegram_ms": alert.latency_telegram_ms,
@@ -96,12 +97,12 @@ def build_router(
             "wish": wishes.get(alert.wish_id, f"#{alert.wish_id}"),
             "channel": channels.get(alert.channel_id, str(alert.channel_id)),
             "is_coupon": alert.kind is AlertKind.coupon,
-            "coupon_codes": _coupon_codes(alert),
+            "coupon_codes": coupon_codes(alert),
             "over_max": alert.over_max,
             "product_href": links.get(offer_pair(alert)),
             "link": telegram_link(alert.channel_id, alert.message_id),
             "created_at": alert.created_at,
-            "error_note": _ERROR_NOTES.get(alert.last_error or ""),
+            "error_note": ERROR_NOTES.get(alert.last_error or ""),
         }
 
     @router.get("")

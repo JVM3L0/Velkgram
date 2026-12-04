@@ -56,6 +56,169 @@
         "title": "AdminUserOut",
         "type": "object"
       },
+      "AlertOut": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "coupon_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Coupon Codes",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dedup_keys": {
+            "title": "Dedup Keys",
+            "type": "integer"
+          },
+          "error_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Note"
+          },
+          "kind": {
+            "enum": [
+              "offer",
+              "coupon"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_internal_ms": {
+            "title": "Latency Internal Ms",
+            "type": "integer"
+          },
+          "latency_telegram_ms": {
+            "title": "Latency Telegram Ms",
+            "type": "integer"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "over_max": {
+            "title": "Over Max",
+            "type": "boolean"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Url"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "failed",
+              "pending",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "telegram_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Url"
+          },
+          "wish": {
+            "title": "Wish",
+            "type": "string"
+          },
+          "wish_id": {
+            "title": "Wish Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "wish_id",
+          "wish",
+          "channel_id",
+          "message_id",
+          "channel",
+          "price_cents",
+          "over_max",
+          "coupon_codes",
+          "dedup_keys",
+          "latency_telegram_ms",
+          "latency_internal_ms",
+          "created_at",
+          "telegram_url",
+          "product_url",
+          "error_note"
+        ],
+        "title": "AlertOut",
+        "type": "object"
+      },
+      "AlertPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AlertPageOut",
+        "type": "object"
+      },
       "BannerOut": {
         "properties": {
           "detail": {
@@ -1993,6 +2156,67 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/alerts": {
+      "get": {
+        "operationId": "list_alerts_api_v1_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login_api_v1_auth_login_post",

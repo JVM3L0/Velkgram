@@ -31,6 +31,7 @@ from velkgram.accounts.web.router import build_profile_router, build_users_route
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
 from velkgram.alerting.adapters.push_pywebpush import PyWebPushSender
+from velkgram.alerting.api.router import build_alerts_router as build_alerts_api_router
 from velkgram.alerting.ports.push_sender import PushSender
 from velkgram.alerting.web.push_router import build_push_router
 from velkgram.alerting.web.router import build_router as build_alerts_router
@@ -559,6 +560,17 @@ def create_app(
             clock=clock,
             enrich_status=_enrich_status,
             notifier_status=_notifier_status,
+        )
+    )
+    api.include_router(
+        build_alerts_api_router(
+            get_conn=get_conn,
+            current_user=require_api_user,
+            make_queries=alert_queries,
+            user_wish_ids=_user_wish_ids,
+            wish_names=_wish_names,
+            channel_names=_channel_names,
+            product_links=lambda conn, pairs: offer_queries(conn).product_links(pairs),
         )
     )
     app.include_router(api)

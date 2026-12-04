@@ -61,7 +61,7 @@ Read endpoints first; each row maps to the page it replaces.
 | `POST /me/telegram/test` | `/conta/teste` | sends a test message |
 | `PUT /me/theme` | `POST /theme` | `light`, `dark`, `system` |
 | `GET /users`, `POST /users` | admin users page | admin only |
-| `PUT /users/{id}/password`, `PUT /users/{id}/enabled`, `PUT /users/{id}/telegram`, `POST /users/test` | admin actions | admin only |
+| `POST /users/{id}/password-reset`, `PUT /users/{id}/enabled`, `PUT /users/{id}/telegram`, `POST /users/test` | admin actions | admin only; a reset returns the generated password once (a POST, since the server picks it) |
 
 ### Wishes (`wishlist`)
 | Method and path | Replaces |
@@ -103,7 +103,7 @@ Card images keep using `GET /img/{channel_id}/{message_id}`, which is not versio
 | `POST /channels` | add | admin only |
 | `PUT /channels/{id}/enabled`, `DELETE /channels/{id}` | toggle, delete | admin only |
 | `GET /system/ingestion` | ingestion status page | admin only |
-| `GET /alerts` | alerts page | the user's alerts, cursor-paginated |
+| `GET /alerts` | alerts page | the user's alerts; the opaque cursor wraps the offset the history port uses |
 | `GET /push/key`, `POST /push/subscribe`, `POST /push/unsubscribe`, `POST /push/status`, `POST /push/test` | push router | same contracts, JSON errors |
 
 `/api/v1/openapi.json` and `/api/v1/docs` serve the schema (docs only when `WEB_API_DOCS=1`;
