@@ -74,7 +74,7 @@ function SheetBody({ filters, options, onApply, onClose }: Omit<Props, "open">) 
   return (
     <div className="grid gap-5">
       <h2 className="text-[length:var(--type-title-lg)] font-medium">Filtros</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
         <Field ref={first} label="Preço mínimo (R$)" inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />
         <Field label="Preço máximo (R$)" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
       </div>

@@ -58,7 +58,7 @@ export function FeedPage() {
   const active = activeCount(filters);
 
   return (
-    <main className="mx-auto grid max-w-3xl gap-4 p-4">
+    <main className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-4">
       <NewBanner count={fresh.data?.count ?? 0} capped={fresh.data?.capped ?? false} onShow={showNew} />
       <div className="flex items-center gap-3">
         <input
@@ -67,9 +67,9 @@ export function FeedPage() {
           placeholder="Buscar ofertas"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="min-h-12 flex-1 rounded-[var(--shape-full)] bg-surface-container px-5 text-[length:var(--type-body-lg)]"
+          className="min-h-12 min-w-0 flex-1 rounded-[var(--shape-full)] bg-surface-container px-5 text-[length:var(--type-body-lg)]"
         />
-        <Button variant="tonal" onClick={() => setSheet(true)}>
+        <Button variant="tonal" className="shrink-0" onClick={() => setSheet(true)}>
           {active > 0 ? `Filtros (${active})` : "Filtros"}
         </Button>
       </div>

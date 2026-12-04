@@ -15,7 +15,7 @@ export function Field({ label, error, className = "", ...rest }: Props) {
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="min-h-12 rounded-[var(--shape-sm)] border border-outline bg-transparent px-4 text-[length:var(--type-body-lg)] text-on-surface"
+        className="min-h-12 w-full min-w-0 rounded-[var(--shape-sm)] border border-outline bg-transparent px-4 text-[length:var(--type-body-lg)] text-on-surface"
         {...rest}
       />
       {error ? (
