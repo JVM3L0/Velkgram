@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 
@@ -32,6 +33,7 @@ from velkgram.offers.ports.queries import (
     OfferQueries,
 )
 from velkgram.offers.services.product_page import product_series, store_summaries
+from velkgram.offers.web.chart import price_chart_responsive
 from velkgram.offers.web.format import safe_href
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.api_ids import MAX_ID, parse_id
@@ -58,6 +60,7 @@ def build_offers_router(
     make_queries: Callable[[Database], OfferQueries],
     channel_names: Callable[[Database], dict[int, str]],
     clock: Clock,
+    tz: ZoneInfo,
 ) -> APIRouter:
     router = APIRouter(tags=["offers"])
 
@@ -180,6 +183,7 @@ def build_offers_router(
             points=[
                 PricePointOut(at=p.posted_at, price_cents=p.price_cents) for p in series.points
             ],
+            chart_svg=price_chart_responsive(series.points, None, tz),
             stores=[
                 StoreRowOut(
                     store=r.store,

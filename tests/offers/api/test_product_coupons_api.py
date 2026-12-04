@@ -49,6 +49,8 @@ def test_the_product_gathers_the_stores_the_series_and_the_stats(tmp_path: Path)
         ("amazon", 150000),
     ]
     assert body["offers"][0]["message_id"] == "3"
+    # The chart arrives built, in three sizes, ready to inline.
+    assert body["chart_svg"].count("<svg") == 3 and "chart-svg-wide" in body["chart_svg"]
 
 
 def test_the_range_trims_the_series_but_not_the_stats(tmp_path: Path) -> None:

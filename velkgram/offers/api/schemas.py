@@ -139,6 +139,9 @@ class ProductOut(BaseModel):
     stats: ProductStatsOut
     insight: InsightOut
     points: list[PricePointOut]
+    chart_svg: str
+    """The price chart, three sizes of one SVG (compact, medium, wide) for the stylesheet to pick.
+    Server-built with every text escaped, so the front may inline it as it is."""
     stores: list[StoreRowOut]
     other_stores: bool
     """True when the product is sold in a store other than the offer's own."""
@@ -178,5 +181,7 @@ class WishProductOut(BaseModel):
     stats: ProductStatsOut
     insight: InsightOut
     points: list[PricePointOut]
+    chart_svg: str
+    """As on `ProductOut`, with the wish's alert price drawn as a line."""
     matches: MatchPageOut
     retro: RetroOut

@@ -26,6 +26,8 @@ def test_the_product_summarises_the_wish_history(tmp_path: Path) -> None:
     assert body["matches"]["items"][0]["matched_price_cents"] == 20000
     assert body["matches"]["next_cursor"] is None
     assert body["retro"] == {"status": "running"}
+    assert body["chart_svg"].count("<svg") == 3  # the wish's alert price is drawn on it
+    assert "SSD <b>" not in body["chart_svg"]  # nothing from the data lands unescaped
 
 
 def test_the_range_limits_the_points_but_not_the_stats(tmp_path: Path) -> None:

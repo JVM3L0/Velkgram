@@ -507,6 +507,7 @@ def create_app(
             make_queries=offer_queries,
             channel_names=_channel_names,
             clock=clock,
+            tz=settings.app_timezone,
         ),
         dependencies=[Depends(require_api_user)],
     )
@@ -519,6 +520,7 @@ def create_app(
             get_wish=_wish_info,
             request_retro=_request_retro,
             clock=clock,
+            tz=settings.app_timezone,
         ),
     )
     api.include_router(

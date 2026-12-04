@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 
@@ -21,6 +22,7 @@ from velkgram.offers.api.schemas import (
 from velkgram.offers.domain.insight import PriceVerdict, price_insight
 from velkgram.offers.domain.models import MatchSource, RetroStatus
 from velkgram.offers.ports.queries import FeedCursor, MatchCard, OfferQueries
+from velkgram.offers.web.chart import price_chart_responsive
 from velkgram.offers.web.router import WishInfo
 from velkgram.shared.api_errors import ApiError
 from velkgram.shared.api_ids import parse_id
@@ -48,6 +50,7 @@ def build_wish_history_router(
     get_wish: Callable[[Database, int], WishInfo | None],
     request_retro: Callable[[Database, int], None],
     clock: Clock,
+    tz: ZoneInfo,
 ) -> APIRouter:
     router = APIRouter(tags=["wishes"])
 
@@ -107,6 +110,7 @@ def build_wish_history_router(
             points=[
                 PricePointOut(at=p.posted_at, price_cents=p.price_cents) for p in history.points
             ],
+            chart_svg=price_chart_responsive(history.points, wish.max_price_cents, tz),
             matches=match_page(history.matches, history.next_cursor, channel_names(conn), counts),
             retro=RetroOut(status=history.retro.status.value if history.retro else "running"),
         )
