@@ -5,13 +5,13 @@ import { FEED_STUBS, ME, apiError, json, mockApi, renderApp } from "../test/util
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete document.documentElement.dataset.theme;
+  document.body.classList.remove("light", "dark");
 });
 
 test("without a session the app goes to the login and remembers the page", async () => {
   mockApi({ "GET /me": () => apiError(401, "unauthenticated", "Faça login para continuar") });
   const { router } = renderApp("/?q=tv");
-  await screen.findByRole("heading", { name: "velkgram" });
+  await screen.findByRole("heading", { name: "Entrar" });
   expect(router.state.location.pathname).toBe("/login");
   expect(router.state.location.state).toEqual({ from: "/?q=tv" });
 });
@@ -67,7 +67,7 @@ test("the theme from the account is applied to the document", async () => {
   mockApi({ ...FEED_STUBS, "GET /me": () => json({ ...ME, theme: "dark" }) });
   renderApp("/");
   await screen.findByLabelText("Buscar ofertas");
-  expect(document.documentElement.dataset.theme).toBe("escuro");
+  expect(document.body).toHaveClass("dark");
 });
 
 test("logging out clears the cached session and returns to the login", async () => {
@@ -82,7 +82,7 @@ test("logging out clears the cached session and returns to the login", async () 
   });
   const { router, client } = renderApp("/");
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "ana" }));
+  await user.click(await screen.findByRole("button", { name: "Tema" }));
   await user.click(screen.getByRole("button", { name: "Sair" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   expect(client.getQueryData(["me"])).toBeUndefined();
@@ -100,16 +100,16 @@ test("choosing a theme saves it", async () => {
   });
   renderApp("/");
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "ana" }));
+  await user.click(await screen.findByRole("button", { name: "Tema" }));
   await user.click(screen.getByRole("button", { name: "Escuro" }));
   await waitFor(() => expect(saved).toEqual({ mode: "dark" }));
 });
 
-test("Escape and a click elsewhere close the account panel", async () => {
+test("Escape and a click elsewhere close the theme menu", async () => {
   mockApi({ ...FEED_STUBS, "GET /me": () => json(ME) });
   renderApp("/");
   const user = userEvent.setup();
-  const opener = await screen.findByRole("button", { name: "ana" });
+  const opener = await screen.findByRole("button", { name: "Tema" });
   await user.click(opener);
   expect(opener).toHaveAttribute("aria-expanded", "true");
   await user.keyboard("{Escape}");
@@ -136,14 +136,16 @@ test("a session that ends while the app is open sends the user to the login", as
 });
 
 test("logging out with a session that already ended still leaves", async () => {
+  let alive = true;
   mockApi({
     ...FEED_STUBS,
-    "GET /me": () => json(ME),
+    "GET /me": () => (alive ? json(ME) : apiError(401, "unauthenticated", "Faça login")),
     "POST /auth/logout": () => apiError(401, "unauthenticated", "Faça login"),
   });
   const { router } = renderApp("/");
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "ana" }));
+  await screen.findByLabelText("Buscar ofertas");
+  alive = false; // the session ended while the page was open
   await user.click(screen.getByRole("button", { name: "Sair" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
 });

@@ -9,7 +9,7 @@ export const routes = [
   { path: "/login", element: <Login /> },
   {
     element: <RequireAuth />,
-    children: [{ element: <AppShell />, children: [{ index: true, element: <FeedPage /> }] }],
+    children: [{ element: <AppShell />, children: [{ index: true, element: <FeedPage />, handle: { title: "Ofertas" } }] }],
   },
 ];
 

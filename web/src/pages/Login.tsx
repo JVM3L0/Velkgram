@@ -5,8 +5,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { ApiError } from "../api/errors";
 import { useLogin } from "../auth/useAuth";
 import { useMe } from "../auth/useMe";
-import { Button } from "../components/Button";
-import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
 import { useMotion } from "../motion/useMotion";
 
 export function Login() {
@@ -28,10 +27,10 @@ export function Login() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <motion.form
-        onSubmit={submit}
-        className="grid w-full max-w-sm gap-4 rounded-[var(--shape-xl)] bg-surface-container p-8"
+    <main className="auth">
+      <motion.section
+        className="login-card"
+        aria-labelledby="login-title"
         initial={{ opacity: 0, y: distance(24) }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
@@ -39,32 +38,47 @@ export function Login() {
           opacity: transition("effects", "default"),
         }}
       >
-        <h1 className="text-[length:var(--type-headline-md)] font-bold lowercase tracking-tight">
-          velkgram
-        </h1>
-        <Field
-          label="Usuário"
-          autoComplete="username"
-          autoCapitalize="none"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <Field
-          label="Senha"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <p className="login-brand" aria-hidden="true">
+          Velkgram
+        </p>
+        <h1 id="login-title">Entrar</h1>
         {error ? (
-          <p role="alert" className="rounded-[var(--shape-sm)] bg-error-container p-3 text-on-error-container">
-            {error.message}
+          <p className="error" role="alert">
+            <Icon name="error" /> {error.message}
           </p>
         ) : null}
-        <Button type="submit" disabled={login.isPending}>
-          Entrar
-        </Button>
-      </motion.form>
+        <form className="stack" onSubmit={submit}>
+          <div className="field label border">
+            <input
+              id="username"
+              type="text"
+              placeholder=" "
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+            <label htmlFor="username">Usuário</label>
+          </div>
+          <div className="field label border">
+            <input
+              id="password"
+              type="password"
+              placeholder=" "
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <label htmlFor="password">Senha</label>
+          </div>
+          <button type="submit" disabled={login.isPending}>
+            Entrar
+          </button>
+        </form>
+      </motion.section>
     </main>
   );
 }

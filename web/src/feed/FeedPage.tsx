@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { Button } from "../components/Button";
-import { FilterSheet } from "./FilterSheet";
-import { NewBanner } from "./NewBanner";
+import { Icon } from "../components/Icon";
+import { FiltersForm, type View } from "./FiltersForm";
+import { LivePill } from "./LivePill";
 import { OfferCard } from "./OfferCard";
-import { type FeedFilters, activeCount, parseFilters, serializeFilters } from "./filters";
+import { type FeedFilters, parseFilters, serializeFilters } from "./filters";
 import { useFeed, useFilterOptions, useNewCount } from "./hooks";
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -14,29 +14,20 @@ const SEARCH_DEBOUNCE_MS = 400;
 export function FeedPage() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(params), [params]);
+  const view: View = params.get("view") === "list" ? "list" : "cards";
   const client = useQueryClient();
   const feed = useFeed(filters);
   const options = useFilterOptions();
-  const [sheet, setSheet] = useState(false);
   const [search, setSearch] = useState(filters.q);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const since = feed.data?.pages[0]?.newest_cursor;
   const fresh = useNewCount(filters, since);
 
-  const trigger = useRef<HTMLButtonElement>(null);
-  const latest = useRef(filters);
-  useEffect(() => {
-    latest.current = filters;
-  });
-
-  const closeSheet = () => {
-    setSheet(false);
-    trigger.current?.focus(); // back to the button that opened it
-  };
-  const apply = (next: FeedFilters) => {
-    setParams(serializeFilters(next), { replace: true });
-    closeSheet();
+  const write = (next: FeedFilters, nextView: View = view) => {
+    const out = serializeFilters(next);
+    if (nextView === "list") out.set("view", "list");
+    setParams(out, { replace: true });
   };
 
   // The search box follows the URL (back navigation, links) ...
@@ -46,10 +37,17 @@ export function FeedPage() {
     setSearch(filters.q);
   }
   // ... and writes to it after a pause, on top of the filters as they are then, not as they were.
+  const latest = useRef({ filters, view });
   useEffect(() => {
-    if (search.trim() === latest.current.q) return;
+    latest.current = { filters, view };
+  });
+  useEffect(() => {
+    if (search.trim() === latest.current.filters.q) return;
     const timer = setTimeout(() => {
-      setParams(serializeFilters({ ...latest.current, q: search.trim() }), { replace: true });
+      const { filters: current, view: currentView } = latest.current;
+      const out = serializeFilters({ ...current, q: search.trim() });
+      if (currentView === "list") out.set("view", "list");
+      setParams(out, { replace: true });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [search, setParams]);
@@ -73,59 +71,79 @@ export function FeedPage() {
   }
 
   const pages = feed.data?.pages ?? [];
-  const active = activeCount(filters);
+  const now = new Date();
+  const empty = pages.every((p) => p.items.length === 0);
 
   return (
-    <main className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-4">
-      <NewBanner count={fresh.data?.count ?? 0} capped={fresh.data?.capped ?? false} onShow={showNew} />
-      <div className="flex items-center gap-3">
-        <input
-          type="search"
-          aria-label="Buscar ofertas"
-          placeholder="Buscar ofertas"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="min-h-12 min-w-0 flex-1 rounded-[var(--shape-full)] bg-surface-container px-5 text-[length:var(--type-body-lg)]"
-        />
-        <Button ref={trigger} variant="tonal" className="shrink-0" onClick={() => setSheet(true)}>
-          {active > 0 ? `Filtros (${active})` : "Filtros"}
-        </Button>
-      </div>
+    <div className="feed-page">
+      <h1>Ofertas</h1>
+      <nav className="tabs feed-tabs" aria-label="Seções do feed">
+        <Link to="/" className="active" aria-current="page">
+          <Icon name="sell" />
+          <span>Ofertas</span>
+        </Link>
+        <a href="/cupons">
+          <Icon name="confirmation_number" />
+          <span>Cupons</span>
+        </a>
+      </nav>
 
-      {feed.isPending ? (
-        <p role="status" className="p-6 text-center text-on-surface-variant">Carregando ofertas…</p>
-      ) : feed.isError ? (
-        <p role="alert" className="p-6 text-center">
-          Não foi possível carregar as ofertas.{" "}
-          <Button variant="text" onClick={() => void feed.refetch()}>Tentar de novo</Button>
-        </p>
-      ) : pages.every((p) => p.items.length === 0) ? (
-        <p className="p-6 text-center text-on-surface-variant">Nenhuma oferta encontrada.</p>
-      ) : (
-        <ul className="m-0 grid list-none gap-3 p-0">
-          {pages.flatMap((page, pageIndex) =>
-            page.items.map((card, i) => (
-              <OfferCard
-                key={`${card.channel_id}:${card.message_id}`}
-                card={card}
-                stagger={pageIndex === 0 ? i : null}
-              />
-            )),
-          )}
-        </ul>
-      )}
-      <div ref={sentinel} aria-hidden="true" />
-      {isFetchingNextPage ? (
-        <p role="status" className="p-4 text-center text-on-surface-variant">Carregando mais…</p>
-      ) : null}
-
-      <FilterSheet
-        open={sheet}
+      <FiltersForm
         filters={filters}
         options={options.data}
-        onApply={apply}
-        onClose={closeSheet}
+        view={view}
+        search={search}
+        onSearch={setSearch}
+        onChange={(next) => write(next)}
+        onView={(v) => write(filters, v)}
       />
-    </main>
+
+      <section id="results" className="results" aria-label="Resultados">
+        <LivePill count={fresh.data?.count ?? 0} capped={fresh.data?.capped ?? false} onShow={showNew} />
+        <div id="feed" className={`feed feed-${view}`}>
+          {feed.isPending ? (
+            <p role="status" className="status-line">
+              Carregando ofertas…
+            </p>
+          ) : feed.isError ? (
+            <div className="empty" role="alert">
+              <Icon name="error" />
+              <p className="empty-title">Não foi possível carregar as ofertas.</p>
+              <button type="button" className="border" onClick={() => void feed.refetch()}>
+                Tentar de novo
+              </button>
+            </div>
+          ) : empty ? (
+            <div className="empty">
+              <Icon name="search_off" />
+              <p className="empty-title">Nenhuma oferta encontrada</p>
+              <p className="muted">Ajuste a busca ou limpe os filtros para ver mais ofertas.</p>
+              <Link className="button border" to="/">
+                Limpar filtros
+              </Link>
+            </div>
+          ) : (
+            pages.flatMap((page, pageIndex) =>
+              page.items.map((card, i) => (
+                <OfferCard
+                  key={`${card.channel_id}:${card.message_id}`}
+                  card={card}
+                  now={now}
+                  stagger={pageIndex === 0 ? i : null}
+                />
+              )),
+            )
+          )}
+        </div>
+        <div ref={sentinel} aria-hidden="true" />
+        {isFetchingNextPage ? (
+          <p role="status" className="status-line">
+            Carregando mais…
+          </p>
+        ) : !hasNextPage && !empty ? (
+          <p className="load-end muted">Fim da lista</p>
+        ) : null}
+      </section>
+    </div>
   );
 }

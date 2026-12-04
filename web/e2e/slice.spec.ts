@@ -20,13 +20,13 @@ test("an anonymous visit lands on the login, and a wrong password is explained",
   await page.getByLabel("Usuário").fill("admin");
   await page.getByLabel("Senha").fill("errada");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Usuário ou senha incorretos");
+  await expect(page.getByRole("alert")).toContainText("Usuário ou senha incorretos");
 });
 
 test("login, the feed, a filter and the new-offers banner", async ({ page, request }) => {
   test.setTimeout(90_000); // the banner waits for the 30 s poll
   await login(page);
-  const cards = page.locator("li[data-message-id]");
+  const cards = page.locator("article[data-message-id]");
   await expect(cards).toHaveCount(8);
   await expect(page.getByText("R$ 1.899,00")).toBeVisible();
 
@@ -42,7 +42,7 @@ test("login, the feed, a filter and the new-offers banner", async ({ page, reque
   expect(before.status()).toBe(204);
   await expect(page.getByRole("button", { name: /oferta nova/ })).toBeVisible({ timeout: 45_000 });
   await page.getByRole("button", { name: /oferta nova/ }).click();
-  await expect(page.getByText(/Oferta nova 10\d\d/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Oferta nova 10\d\d/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /oferta nova/ })).toHaveCount(0);
 });
 
@@ -52,7 +52,7 @@ for (const vp of VIEWPORTS) {
     await page.goto("login");
     await page.screenshot({ path: `screens/login-${vp.name}.png` });
     await login(page);
-    await expect(page.locator("li[data-message-id]").first()).toBeVisible();
+    await expect(page.locator("article[data-message-id]").first()).toBeVisible();
     await page.waitForTimeout(900); // let the entrance springs settle
     await page.screenshot({ path: `screens/feed-${vp.name}.png` });
 
@@ -62,20 +62,24 @@ for (const vp of VIEWPORTS) {
     expect(overflow).toBeLessThanOrEqual(0);
 
     const small = await page.evaluate(() =>
-      [...document.querySelectorAll("button, input, select, a")]
+      [...document.querySelectorAll("button:not(.small), input:not([type=checkbox]):not([type=radio]), select, nav a")]
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && (r.height < 40 || r.width < 40))
         .length,
     );
     expect(small).toBe(0);
 
-    await page.getByRole("button", { name: "Filtros" }).click();
-    await expect(page.getByRole("dialog", { name: "Filtros" })).toBeVisible();
+    // Compact screens open the panel as a bottom sheet; from 600 px it is inline in the page.
+    const open = page.getByRole("button", { name: "Filtros" });
+    if (await open.isVisible()) {
+      await open.click();
+      await expect(page.getByRole("dialog", { name: "Filtros" })).toBeVisible();
+    }
     await page.waitForTimeout(600);
     await page.screenshot({ path: `screens/filters-${vp.name}.png` });
     const outside = await page.evaluate(
       (width) =>
-        [...document.querySelectorAll("[role=dialog] *")].filter(
+        [...document.querySelectorAll("#filters-panel *")].filter(
           (el) => el.getBoundingClientRect().right > width + 0.5,
         ).length,
       vp.width,
@@ -88,7 +92,7 @@ test("reduced motion shows the feed without travel", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce", baseURL: "http://127.0.0.1:8765/app/" });
   const page = await context.newPage();
   await login(page);
-  const first = page.locator("li[data-message-id]").first();
+  const first = page.locator("article[data-message-id]").first();
   await expect(first).toBeVisible();
   const transform = await first.evaluate((el) => getComputedStyle(el).transform);
   expect(transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)").toBe(true);

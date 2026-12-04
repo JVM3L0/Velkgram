@@ -2,13 +2,10 @@ import { useEffect } from "react";
 
 import type { Theme } from "../api/types";
 
-const DATA_THEME: Record<Theme, string | null> = { system: null, light: "claro", dark: "escuro" };
-
-/** Applies the theme to the document: no attribute follows the system. */
+/** The Jinja stylesheet themes through a class on `<body>`: none follows the system. */
 export function applyTheme(theme: Theme): void {
-  const value = DATA_THEME[theme];
-  if (value === null) delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = value;
+  document.body.classList.remove("light", "dark");
+  if (theme !== "system") document.body.classList.add(theme);
 }
 
 export function useApplyTheme(theme: Theme | undefined): void {

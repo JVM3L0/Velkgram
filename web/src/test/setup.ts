@@ -27,3 +27,13 @@ if (!("IntersectionObserver" in window)) {
   }
   vi.stubGlobal("IntersectionObserver", NoObserver);
 }
+
+// jsdom has no modal <dialog>: showModal and close only toggle `open`.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+}

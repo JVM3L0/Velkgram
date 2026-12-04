@@ -4,24 +4,27 @@ import { resolve } from "node:path";
 const here = (...parts: string[]) => resolve(import.meta.dirname, "..", "..", ...parts);
 const backend = (...parts: string[]) =>
   resolve(import.meta.dirname, "..", "..", "..", "velkgram", "apps", "web", "static", ...parts);
+const same = (a: string, b: string) => readFileSync(a).equals(readFileSync(b));
 
-test.each(["favicon.svg", "apple-touch-icon.png"])("the app icon %s is the backend's, byte for byte", (name) => {
-  expect(readFileSync(here("public", name)).equals(readFileSync(backend(name)))).toBe(true);
+test.each([
+  "favicon.svg",
+  "apple-touch-icon.png",
+  "fonts/google-sans-flex-latin.woff2",
+  "fonts/google-sans-flex-latin-ext.woff2",
+  "fonts/material-symbols-subset.woff2",
+])("%s is the backend's, byte for byte (run `pnpm sync:assets`)", (name) => {
+  expect(same(here("public", name), backend(name))).toBe(true);
 });
 
-test.each(["google-sans-flex-latin.woff2", "google-sans-flex-latin-ext.woff2"])(
-  "the font %s is the backend's",
-  (name) => {
-    expect(readFileSync(here("public", "fonts", name)).equals(readFileSync(backend("fonts", name)))).toBe(true);
-  },
-);
+test("velkgram.css is the backend's, apart from the font URLs (run `pnpm sync:assets`)", () => {
+  const css = readFileSync(backend("velkgram.css"), "utf8").replaceAll("/static/fonts/", "/fonts/");
+  expect(readFileSync(here("src", "styles", "jinja", "velkgram.css"), "utf8")).toBe(css);
+});
 
-test("the colour tokens carry every pair of the Jinja stylesheet", () => {
-  const css = readFileSync(backend("velkgram.css"), "utf8");
-  const tokens = readFileSync(here("src", "styles", "tokens.css"), "utf8");
-  const start = css.indexOf("body:not(.themed) {");
-  const block = css.slice(start, css.indexOf("body.light {"));
-  const lines = block.split("\n").map((l: string) => l.trim()).filter((l: string) => l.startsWith("--") && l.includes("light-dark"));
-  expect(lines.length).toBeGreaterThan(40);
-  for (const line of lines) expect(tokens).toContain(line);
+test("beer.min.css is the backend's, apart from the icon font URL (run `pnpm sync:assets`)", () => {
+  const css = readFileSync(backend("beer.min.css"), "utf8").replaceAll(
+    "url(fonts/material-symbols-subset.woff2)",
+    "url(/fonts/material-symbols-subset.woff2)",
+  );
+  expect(readFileSync(here("src", "styles", "jinja", "beer.min.css"), "utf8")).toBe(css);
 });

@@ -1,0 +1,9 @@
+/* React-only additions. Everything else comes from the Jinja stylesheet. */
+.theme-menu-wrap .vg-menu {
+  position: absolute;
+  inset: calc(100% + 0.25rem) 0 auto auto;
+  z-index: 120;
+}
+.theme-menu-wrap .vg-menu[hidden] { display: none; }
+.live { min-block-size: 0; }
+.status-line { padding: 1.5rem; text-align: center; color: var(--on-surface-variant); }
