@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { useMotion } from "../motion/useMotion";
 import { KeycapsHero } from "./KeycapsHero";
 import { PasswordShapes } from "./PasswordShapes";
+import { FORM_SHAPES, HERO_SHAPES, ShapeField } from "./ShapeField";
 
 export function Login() {
   const me = useMe();
@@ -47,6 +48,7 @@ export function Login() {
         animate={{ clipPath: "inset(0% 0% 0% 0% round 2.5rem)", rotate: 0 }}
         transition={{ clipPath: transition("spatial", "slow"), rotate: transition("spatial", "slow") }}
       >
+        <ShapeField shapes={HERO_SHAPES} opacity={0.07} />
         <KeycapsHero pressed={pressed} failed={!!error} />
         <motion.div
           className="login-hero-copy"
@@ -61,7 +63,9 @@ export function Login() {
         </motion.div>
       </motion.aside>
 
-      <main className="auth login-main">
+      <div className="login-side">
+        <ShapeField shapes={FORM_SHAPES} opacity={0.3} />
+        <main className="auth login-main">
         <motion.section
           className="login-card"
           aria-labelledby="login-title"
@@ -137,7 +141,8 @@ export function Login() {
             </motion.button>
           </form>
         </motion.section>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

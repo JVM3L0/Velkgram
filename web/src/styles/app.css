@@ -23,7 +23,7 @@
   background-color: var(--background);
 }
 .login-hero { grid-area: hero; }
-.login-main { grid-area: form; }
+.login-side { grid-area: form; position: relative; display: grid; place-items: start center; padding: 1.5rem 1rem 2.5rem; overflow: hidden; }
 .login-hero {
   display: flex;
   flex-direction: column;
@@ -40,7 +40,7 @@
 .login-hero-copy { display: grid; gap: 0.5rem; text-align: center; }
 .login-hero .login-brand { margin: 0; color: #f6f4f1; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
 .login-tagline { margin: 0; max-inline-size: 22rem; color: color-mix(in srgb, #f6f4f1 78%, transparent); line-height: 1.4; }
-.login-main { display: grid; place-items: start center; padding: 1.5rem 1rem 2.5rem; }
+.login-main { inline-size: 100%; max-inline-size: 24rem; min-block-size: 0; margin: 0; padding: 0; background: transparent; } /* Beer gives every <main> a full-height page grid */
 .login-main .login-card {
   inline-size: 100%;
   max-inline-size: 24rem;
@@ -72,7 +72,7 @@
   .login-keys { inline-size: min(34vw, 26rem); }
   .login-hero .login-brand { font-size: 2.25rem; }
   .login-tagline { font-size: 1.125rem; }
-  .login-main { place-items: center; padding: 2rem; }
+  .login-side { place-items: center; padding: 2rem; }
 }
 
 /* The password as shapes: the input keeps its text transparent while they show. */
@@ -105,3 +105,10 @@
   rotate: -45deg;
   pointer-events: none;
 }
+
+/* Decorative shape fields behind the hero and the form. */
+.shape-field { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.field-shape { position: absolute; }
+.field-shape > svg { inline-size: 100%; block-size: 100%; overflow: visible; }
+.login-hero { position: relative; }
+.login-hero > :not(.shape-field), .login-side > :not(.shape-field) { position: relative; z-index: 1; }
