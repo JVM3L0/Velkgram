@@ -7,6 +7,7 @@ import { useLogin } from "../auth/useAuth";
 import { useMe } from "../auth/useMe";
 import { Icon } from "../components/Icon";
 import { useMotion } from "../motion/useMotion";
+import { KeycapsHero } from "./KeycapsHero";
 
 export function Login() {
   const me = useMe();
@@ -14,6 +15,7 @@ export function Login() {
   const location = useLocation();
   const { transition, distance, reduced } = useMotion();
   const [show, setShow] = useState(false);
+  const [pressed, setPressed] = useState<number | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const from = (location.state as { from?: string } | null)?.from ?? "/";
@@ -30,32 +32,38 @@ export function Login() {
   const spatial = transition("spatial", "default");
   const effects = transition("effects", "default");
 
+  // Typing presses the keys of the hero in turn; the key comes up on release.
+  function press() {
+    setPressed((p) => ((p ?? -1) + 1) % 5);
+  }
+
   return (
     <div className="login-page">
-      <Backdrop />
+      <aside className="login-hero">
+        <KeycapsHero pressed={pressed} failed={!!error} />
+        <motion.div
+          className="login-hero-copy"
+          initial={{ opacity: 0, y: distance(16) }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ y: transition("spatial", "slow"), opacity: effects, delay: reduced ? 0 : 0.35 }}
+        >
+          <p className="login-brand" aria-hidden="true">
+            velkgram
+          </p>
+          <p className="login-tagline">Suas ofertas do Telegram, no instante em que aparecem.</p>
+        </motion.div>
+      </aside>
+
       <main className="auth login-main">
-        <motion.img
-          className="login-mark"
-          src={`${import.meta.env.BASE_URL}favicon.svg`}
-          alt=""
-          width={72}
-          height={72}
-          initial={{ opacity: 0, scale: distance(0.6) || 1, y: distance(16) }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ scale: transition("spatial", "slow"), y: transition("spatial", "slow"), opacity: effects }}
-        />
         <motion.section
           className="login-card"
           aria-labelledby="login-title"
           initial={{ opacity: 0, y: distance(32) }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ y: spatial, opacity: effects, delay: reduced ? 0 : 0.08 }}
+          transition={{ y: spatial, opacity: effects, delay: reduced ? 0 : 0.15 }}
         >
-          <p className="login-brand" aria-hidden="true">
-            velkgram
-          </p>
           <h1 id="login-title">Entrar</h1>
-          <p className="login-lead">Alertas de ofertas dos seus canais do Telegram, em tempo real.</p>
+          <p className="login-lead">Use a conta que o administrador criou para você.</p>
           {error ? (
             <motion.p
               key={login.submittedAt}
@@ -68,7 +76,7 @@ export function Login() {
               <Icon name="error" /> {error.message}
             </motion.p>
           ) : null}
-          <form className="stack" onSubmit={submit}>
+          <form className="stack" onSubmit={submit} onKeyDown={press} onKeyUp={() => setPressed(null)}>
             <div className="field label border">
               <input
                 id="username"
@@ -125,30 +133,3 @@ export function Login() {
 
 const RADIUS_REST = 20;
 const RADIUS_PRESSED = 6;
-
-/** Soft pastel shapes behind the card: they drift in on the slow spring (decoration only). */
-function Backdrop() {
-  const { transition, distance } = useMotion();
-  const shapes = [
-    { cls: "login-shape login-shape-a", x: -60, y: -40 },
-    { cls: "login-shape login-shape-b", x: 60, y: 50 },
-    { cls: "login-shape login-shape-c", x: 40, y: -60 },
-  ];
-  return (
-    <div className="login-backdrop" aria-hidden="true">
-      {shapes.map((s, i) => (
-        <motion.span
-          key={s.cls}
-          className={s.cls}
-          initial={{ opacity: 0, x: distance(s.x), y: distance(s.y) }}
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          transition={{
-            x: { ...transition("spatial", "slow"), delay: i * 0.08 },
-            y: { ...transition("spatial", "slow"), delay: i * 0.08 },
-            opacity: transition("effects", "slow"),
-          }}
-        />
-      ))}
-    </div>
-  );
-}
