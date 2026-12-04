@@ -24,6 +24,7 @@ import velkgram.ingestion.web as ingestion_web
 import velkgram.offers.web as offers_web
 import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
+from velkgram.accounts.api.router import build_auth_router
 from velkgram.accounts.web.router import build_profile_router, build_users_router
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
@@ -49,7 +50,7 @@ from velkgram.apps.storage import (
     wish_repo,
 )
 from velkgram.apps.web.api import build_api_router
-from velkgram.apps.web.api_support import install_api_errors
+from velkgram.apps.web.api_support import install_api_errors, require_api_user
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
 from velkgram.apps.web.nav import nav_items
@@ -462,5 +463,17 @@ def create_app(
         dependencies=[Depends(require_user)],
     )
     install_api_errors(app)
-    app.include_router(build_api_router())
+    api = build_api_router(current_user=require_api_user, docs=settings.web_api_docs)
+    api.include_router(
+        build_auth_router(
+            get_conn=get_conn,
+            current_user=require_api_user,
+            make_commands=make_commands,
+            attempt_login=lambda verify, key: throttle.attempt(verify, key=key),
+            session_key=SESSION_KEY,
+            theme_of=lambda request: request.cookies.get(THEME_COOKIE, "system"),
+            push_available=settings.push_enabled,
+        )
+    )
+    app.include_router(api)
     return app

@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from velkgram.accounts import Role, User
 from velkgram.apps.storage import user_repo
 from velkgram.apps.web.deps import SESSION_KEY, get_conn
+from velkgram.shared.api_errors import ApiError
 from velkgram.shared.db import Database
 
 API_PREFIX = "/api/v1"
@@ -28,23 +29,6 @@ _STATUS_CODES = {
     409: "conflict",
     429: "rate_limited",
 }
-
-
-class ApiError(Exception):
-    """An error with a stable `code` for programs and a pt-BR `message` for people."""
-
-    def __init__(
-        self,
-        status_code: int,
-        code: str,
-        message: str,
-        fields: dict[str, str] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.code = code
-        self.message = message
-        self.fields = fields or {}
 
 
 def error_body(code: str, message: str, fields: dict[str, str] | None = None) -> dict[str, Any]:

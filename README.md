@@ -208,6 +208,7 @@ Railway volumes attach to a single service and the processes share one SQLite fi
 | `NOTIFIER`, `ALERT_BOT_TOKEN`, `ALERT_CHAT_ID` | `telegram` plus the bot token and chat |
 | `WEB_PASSWORD_HASH`, `WEB_SECRET_KEY` | from `velkgram hash-password` and a long random string |
 | `WEB_HTTPS_ONLY` | `1` |
+| `WEB_API_DOCS` | leave unset in production: `1` serves the Swagger UI at `/api/v1/docs` |
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | optional: web push (from `velkgram vapid-keys`) |
 
 - Railway injects `PORT`; `serve` binds the web UI to it and trusts the proxy headers.

@@ -20,6 +20,7 @@ class Settings:
     web_password_hash: str | None = None
     web_secret_key: str | None = None
     web_https_only: bool = False
+    web_api_docs: bool = False  # serves /api/v1/docs (Swagger UI); off in production
     vapid_private_key: str | None = None
     vapid_public_key: str | None = None
     vapid_subject: str | None = None  # `mailto:` or `https:` contact for push services
@@ -68,6 +69,7 @@ class Settings:
             f"alert_chat_id={self.alert_chat_id!r}, "
             f"web_password_hash={mask(self.web_password_hash)}, "
             f"web_secret_key={mask(self.web_secret_key)}, web_https_only={self.web_https_only}, "
+            f"web_api_docs={self.web_api_docs}, "
             f"vapid_private_key={mask(self.vapid_private_key)}, "
             f"vapid_public_key={self.vapid_public_key!r}, vapid_subject={self.vapid_subject!r}, "
             f"log_level={self.log_level!r}, "
@@ -174,6 +176,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         web_password_hash=env.get("WEB_PASSWORD_HASH") or None,
         web_secret_key=env.get("WEB_SECRET_KEY") or None,
         web_https_only=_value(env, "WEB_HTTPS_ONLY", "").lower() in ("1", "true", "yes"),
+        web_api_docs=_value(env, "WEB_API_DOCS", "").lower() in ("1", "true", "yes"),
         vapid_private_key=_value(env, "VAPID_PRIVATE_KEY", "") or None,
         vapid_public_key=_value(env, "VAPID_PUBLIC_KEY", "") or None,
         vapid_subject=_value(env, "VAPID_SUBJECT", "") or None,

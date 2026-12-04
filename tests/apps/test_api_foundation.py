@@ -16,10 +16,10 @@ from velkgram.apps.web.api import API_PREFIX, build_api_router
 from velkgram.apps.web.api_support import (
     CSRF_HEADER,
     CSRF_VALUE,
-    ApiError,
     require_api_admin,
     require_api_user,
 )
+from velkgram.shared.api_errors import ApiError
 
 CSRF = {CSRF_HEADER: CSRF_VALUE}
 
