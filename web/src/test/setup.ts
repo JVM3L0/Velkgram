@@ -14,3 +14,16 @@ if (!window.matchMedia) {
       onchange: null,
     }) as MediaQueryList;
 }
+
+// jsdom has no IntersectionObserver: nothing scrolls into view in tests.
+if (!("IntersectionObserver" in window)) {
+  class NoObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", NoObserver);
+}

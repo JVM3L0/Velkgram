@@ -1,6 +1,6 @@
-import { type ComponentProps, useId } from "react";
+import { type ComponentProps, type Ref, useId } from "react";
 
-type Props = ComponentProps<"input"> & { label: string; error?: string };
+type Props = ComponentProps<"input"> & { label: string; error?: string; ref?: Ref<HTMLInputElement> };
 
 /** A labelled text input; `error` is the server's message for this field. */
 export function Field({ label, error, className = "", ...rest }: Props) {

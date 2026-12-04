@@ -49,3 +49,49 @@ export const ME = {
   theme: "system",
   push_available: false,
 };
+
+export function card(over: Record<string, unknown> = {}) {
+  return {
+    channel_id: "-1001234567890123456",
+    message_id: "9007199254740993",
+    channel_name: "Promoções",
+    title: "Monitor Gamer 27",
+    price_cents: 129900,
+    store: "amazon",
+    store_name: "Amazon",
+    image_url: null,
+    kind: "product",
+    link: null,
+    product_url: null,
+    cart_link: null,
+    redeem_link: null,
+    text: null,
+    posted_at: "2026-12-04T12:00:00Z",
+    comparable: true,
+    deleted: false,
+    sold_out: false,
+    repost_count: 0,
+    seen_channels: [],
+    peers: [],
+    coupons: [],
+    coupon_tiers: [],
+    coupon_discount: null,
+    coupon_min_cents: null,
+    coupon_scope: null,
+    store_coupons: 0,
+    ...over,
+  };
+}
+
+export const EMPTY_FEED = { items: [], next_cursor: null, newest_cursor: "n0" };
+export const OPTIONS = {
+  stores: [{ key: "amazon", name: "Amazon" }],
+  channels: [{ id: "-1001234567890123456", name: "Promoções" }],
+};
+
+/** The feed endpoints with an empty feed, for tests that only need an authenticated shell. */
+export const FEED_STUBS: Record<string, Handler> = {
+  "GET /offers": () => json(EMPTY_FEED),
+  "GET /offers/filters": () => json(OPTIONS),
+  "GET /offers/new": () => json({ count: 0, capped: false }),
+};

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ME, apiError, json, mockApi, renderApp } from "../test/utils";
+import { FEED_STUBS, ME, apiError, json, mockApi, renderApp } from "../test/utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,6 +19,7 @@ test("without a session the app goes to the login and remembers the page", async
 test("a valid login lands on the page that was asked for", async () => {
   let loggedIn = false;
   mockApi({
+    ...FEED_STUBS,
     "GET /me": () => (loggedIn ? json(ME) : apiError(401, "unauthenticated", "Faça login")),
     "POST /auth/login": ({ body }) => {
       expect(body).toEqual({ username: "ana", password: "senha-forte-1" });
@@ -63,15 +64,16 @@ test("a throttled login shows the rate limit message", async () => {
 });
 
 test("the theme from the account is applied to the document", async () => {
-  mockApi({ "GET /me": () => json({ ...ME, theme: "dark" }) });
+  mockApi({ ...FEED_STUBS, "GET /me": () => json({ ...ME, theme: "dark" }) });
   renderApp("/");
-  await screen.findByText("Feed");
+  await screen.findByLabelText("Buscar ofertas");
   expect(document.documentElement.dataset.theme).toBe("escuro");
 });
 
 test("logging out clears the cached session and returns to the login", async () => {
   let loggedIn = true;
   mockApi({
+    ...FEED_STUBS,
     "GET /me": () => (loggedIn ? json(ME) : apiError(401, "unauthenticated", "Faça login")),
     "POST /auth/logout": () => {
       loggedIn = false;
@@ -89,6 +91,7 @@ test("logging out clears the cached session and returns to the login", async () 
 test("choosing a theme saves it", async () => {
   let saved: unknown;
   mockApi({
+    ...FEED_STUBS,
     "GET /me": () => json(ME),
     "PUT /me/theme": ({ body }) => {
       saved = body;
