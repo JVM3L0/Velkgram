@@ -39,7 +39,7 @@
 }
 .login-side > .login-main { grid-area: card; }
 /* Compact: no panel. The keycaps and the name sit on the page itself, in the page's ink (paper in
-   the dark theme), and the accent key gets the brand's outline for light backgrounds. */
+   the dark theme). The keys look the same here and on the ink panel. */
 .login-hero {
   display: flex;
   flex-direction: column;
@@ -49,9 +49,7 @@
   margin: 0;
   padding: 2rem 1.5rem 0.5rem;
   color: var(--on-surface);
-  --accent-stroke: currentColor;
 }
-.login-keys .key-accent rect { stroke: var(--accent-stroke, none); stroke-width: 0.45; }
 .login-keys { inline-size: min(46vw, 9rem); block-size: auto; overflow: visible; }
 .login-hero-copy { display: grid; gap: 0.5rem; text-align: center; }
 .login-hero .login-brand { margin: 0; color: inherit; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
@@ -90,7 +88,6 @@
     padding: 3rem;
     background-color: #1b1a1e;
     color: #f6f4f1;
-    --accent-stroke: none;
   }
   .login-keys { inline-size: min(34vw, 26rem); }
   .login-hero .login-brand { font-size: 2.25rem; }

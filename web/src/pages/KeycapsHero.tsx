@@ -39,7 +39,6 @@ export function KeycapsHero({ pressed, failed }: Props) {
         return (
           <motion.g
             key={i}
-            className={accent ? "key-accent" : undefined}
             initial={{ opacity: 0, y: distance(-14) }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
@@ -56,7 +55,7 @@ export function KeycapsHero({ pressed, failed }: Props) {
               initial={false}
               fill={accent ? undefined : "currentColor"}
               animate={accent ? { fill: colour } : undefined}
-              fillOpacity={accent ? 1 : 0.5}
+              fillOpacity={0.5} // the base only marks the key, as in the symbol
               transition={transition("effects", "fast")}
             />
             <motion.rect
