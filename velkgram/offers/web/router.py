@@ -24,7 +24,6 @@ from velkgram.offers.domain.models import (
     ProductStats,
     RetroStatus,
 )
-from velkgram.offers.domain.urls import is_safe_https_url
 from velkgram.offers.ports.queries import (
     NEWS_COUNT_CAP,
     CouponFilter,
@@ -43,6 +42,7 @@ from velkgram.offers.web.format import (
     STORE_NAMES,
     brl,
     brl_short,
+    card_image,
     follow_url,
     format_price,
     parse_price_cents,
@@ -296,13 +296,6 @@ def _int_or_none(raw: str) -> int | None:
         return None
 
 
-def _card_image(card: OfferCard) -> str | None:
-    """A post picture goes through `/img`, which keeps a copy: Telegram's own link expires."""
-    if is_telegram_cdn_url(card.image_url):
-        return f"/img/{card.channel_id}/{card.message_id}"
-    return card.image_url if is_safe_https_url(card.image_url) else None
-
-
 def build_router(
     *,
     get_conn: Callable[..., Iterator[Database]],
@@ -368,7 +361,7 @@ def build_router(
             redeem_href=safe_href(card.redeem_link),
             cart_href=safe_href(card.cart_link),
             text=card.text,
-            image_url=_card_image(card),
+            image_url=card_image(card),
             product_href=safe_href(card.product_url),
             seen_in=tuple(names[c] for c in card.seen_channel_ids if c in names),
             seen_count=len(card.seen_channel_ids),

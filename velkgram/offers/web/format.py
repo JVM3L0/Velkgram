@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo
 
 from markupsafe import Markup, escape
 
+from velkgram.offers.domain.channel_page import is_telegram_cdn_url
 from velkgram.offers.domain.suggest import suggest_terms
 from velkgram.offers.domain.title import STORE_TITLES
-from velkgram.offers.domain.urls import is_safe_url
+from velkgram.offers.domain.urls import is_safe_https_url, is_safe_url
 from velkgram.offers.ports.queries import OfferCard
 
 STORE_NAMES = STORE_TITLES
@@ -89,6 +90,13 @@ def relative_time(at: datetime, now: datetime, tz: ZoneInfo) -> str:
 def safe_href(url: str | None) -> str | None:
     """The URL only when its scheme is http or https (never javascript:, tg:, data:)."""
     return url if is_safe_url(url) else None
+
+
+def card_image(card: OfferCard) -> str | None:
+    """A post picture goes through `/img`, which keeps a copy: Telegram's own link expires."""
+    if is_telegram_cdn_url(card.image_url):
+        return f"/img/{card.channel_id}/{card.message_id}"
+    return card.image_url if is_safe_https_url(card.image_url) else None
 
 
 _NAME_MAX = 60

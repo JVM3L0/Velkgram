@@ -67,6 +67,7 @@ from velkgram.channels.web.router import build_router as build_channels_router
 from velkgram.ingestion.web.router import build_router as build_status_router
 from velkgram.offers import sparkline_svg
 from velkgram.offers.adapters.fs.image_store import FsImageStore
+from velkgram.offers.api.router import build_offers_router as build_offers_api_router
 from velkgram.offers.web.format import linkify
 from velkgram.offers.web.router import WishInfo
 from velkgram.offers.web.router import build_router as build_offers_router
@@ -474,6 +475,15 @@ def create_app(
             theme_of=lambda request: request.cookies.get(THEME_COOKIE, "system"),
             push_available=settings.push_enabled,
         )
+    )
+    api.include_router(
+        build_offers_api_router(
+            get_conn=get_conn,
+            make_queries=offer_queries,
+            channel_names=_channel_names,
+            clock=clock,
+        ),
+        dependencies=[Depends(require_api_user)],
     )
     app.include_router(api)
     return app
