@@ -8,6 +8,8 @@
 
 **Tech Stack:** React, Vite, TypeScript strict, pnpm, TanStack Query, React Router, Tailwind, Motion for React, openapi-typescript, Vitest + Testing Library, Playwright; backend side: FastAPI static mount, pytest.
 
+**Status:** Tasks 1-8 done (2026-12-04); Task 9 docs done, code review pending. The Playwright slice passes (login, feed, filter, banner, 320/768/1440 px, reduced motion) and caught a 320 px overflow, fixed. Not done: a contrast check per theme in the front (the colour pairs are copied from the Jinja stylesheet, whose backend test checks them) and the e2e job in CI (it needs uv and Chromium). Nothing is pushed.
+
 **Spec:** `docs/superpowers/specs/2026-12-04-velkgram-react-front-design.md` (the owner accepted its open points as proposed: `/app` mount, keep Google Sans Flex, only the components the slice uses). Its decisions are binding; if a task contradicts it, stop and report.
 
 ## Global Constraints

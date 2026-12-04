@@ -38,6 +38,7 @@ velkgram/
 | An event another module reacts to | a frozen dataclass in `shared/events.py` |
 | Choosing which adapter to use | `apps/*` only |
 | A page | `<module>/web/` of the module that **owns the data** |
+| A screen of the React front | `web/src/` (no Python import; only `web/openapi.json` links it to the backend) |
 | A JSON endpoint under `/api/v1` | `<module>/api/` (router + `schemas.py`) of the module that owns the data; mounted in `apps/web/main.py`; errors raise `shared.api_errors.ApiError`; Telegram ids are strings; run `uv run python -m velkgram.apps.openapi_dump` to refresh `web/openapi.json` |
 
 ## Hard rules (enforced by `import-linter`, CI fails otherwise)

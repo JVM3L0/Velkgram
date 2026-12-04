@@ -174,6 +174,21 @@ Notes:
 - **iOS is not supported yet.** Safari only allows Web Push for apps added to the Home Screen, which needs a web manifest the app does not have.
 - Android's "Live Updates" and the iPhone's Dynamic Island are native-app features and are not available to Web Push.
 
+## React front (`web/`)
+
+A React app that consumes `/api/v1`; the Jinja pages stay until each screen is replaced. It is
+served at `/app` when `web/dist` exists (the Docker image builds it in a Node stage).
+
+```bash
+cd web && pnpm install
+pnpm dev                       # http://localhost:5173/app/, proxies /api and /img to :8000
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm e2e                       # Playwright against a seeded real backend (needs `uv sync`)
+```
+
+Types come from `web/openapi.json` (`pnpm gen:api`; `uv run python -m velkgram.apps.openapi_dump`
+refreshes the contract itself).
+
 ## Docker
 
 `docker compose up -d` runs everything: a one-shot `migrate`, the `collector` (with a healthcheck and `restart: unless-stopped`) and the `web` UI.
