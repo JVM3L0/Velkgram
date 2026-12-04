@@ -313,17 +313,16 @@ test("a pull that starts below the top of the page does not refresh", async () =
   Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
 });
 
-test("the heart fills when Acompanhar is tapped", async () => {
+test("the heart fills when Acompanhar is tapped, then the wish form opens in the app", async () => {
   mockApi({ ...base, "GET /offers": () => json({ items: [card()], next_cursor: null, newest_cursor: "n1" }) });
-  const assign = vi.fn();
-  vi.stubGlobal("location", { ...window.location, assign });
-  const { container } = renderApp("/");
+  const { container, router } = renderApp("/");
   const user = userEvent.setup();
   const follow = await screen.findByRole("link", { name: "Acompanhar" });
   expect(container.querySelector("svg[data-followed]")).toBeNull();
   await user.click(follow);
   expect(container.querySelector("svg[data-followed]")).not.toBeNull();
-  await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("/wishes/new?name=")), { timeout: 2000 });
+  await waitFor(() => expect(router.state.location.pathname).toBe("/wishes/new"), { timeout: 2000 });
+  expect(router.state.location.search).toContain("name=");
 });
 
 test("a modified click on Acompanhar is left to the browser", async () => {
@@ -338,16 +337,15 @@ test("a modified click on Acompanhar is left to the browser", async () => {
   expect(container.querySelector("svg[data-followed]")).toBeNull();
 });
 
-test("the active pill follows the tapped destination", async () => {
-  mockApi(base);
-  const { container } = renderApp("/");
+test("the active pill follows the destination", async () => {
+  mockApi({ ...base, "GET /alerts": () => json({ items: [], next_cursor: null }) });
+  const { container, router } = renderApp("/");
   await screen.findByLabelText("Buscar ofertas");
   const bottom = container.querySelector("nav.bottom") as HTMLElement;
   expect(within(bottom).getByRole("link", { name: /Feed/ })).toHaveAttribute("aria-current", "page");
-  const wishes = within(bottom).getByRole("link", { name: /Desejos/ });
-  wishes.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot navigate
-  await userEvent.setup().click(wishes);
-  expect(wishes).toHaveAttribute("aria-current", "page");
+  await userEvent.setup().click(within(bottom).getByRole("link", { name: /Desejos/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/wishes"));
+  expect(within(bottom).getByRole("link", { name: /Desejos/ })).toHaveAttribute("aria-current", "page");
   expect(within(bottom).getByRole("link", { name: /Feed/ })).not.toHaveAttribute("aria-current");
   expect(bottom.querySelectorAll(".nav-pill")).toHaveLength(1);
 });

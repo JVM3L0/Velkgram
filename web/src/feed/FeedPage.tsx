@@ -89,10 +89,10 @@ export function FeedPage() {
           <Icon name="sell" />
           <span>Ofertas</span>
         </Link>
-        <a href="/cupons">
+        <Link to="/cupons">
           <Icon name="confirmation_number" />
           <span>Cupons</span>
-        </a>
+        </Link>
       </nav>
 
       <FiltersForm

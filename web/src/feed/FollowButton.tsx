@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { type MouseEvent, useState } from "react";
+import { useHref, useNavigate } from "react-router-dom";
 
 import { useMotion } from "../motion/useMotion";
 
@@ -10,25 +11,27 @@ const HEART =
 
 /**
  * "Acompanhar": a tonal circle with a heart. The tap fills the heart and squeezes the circle into
- * a rounded square (it springs back with a little overshoot), then the wish form opens. A plain
+ * a rounded square (it springs back with a little overshoot), then the wish form opens (in the app, no page load). A plain
  * click is held for a moment so the fill is seen; a modified one (new tab) goes straight away.
  * Whether an offer is already followed is not in the API yet, so the heart always starts empty.
  */
 export function FollowButton({ href }: { href: string }) {
   const { transition, reduced } = useMotion();
   const [followed, setFollowed] = useState(false);
+  const navigate = useNavigate();
+  const target = useHref(href);
 
   function go(e: MouseEvent<HTMLAnchorElement>) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     setFollowed(true);
-    setTimeout(() => window.location.assign(href), reduced ? 0 : NAVIGATE_AFTER_MS);
+    setTimeout(() => navigate(href), reduced ? 0 : NAVIGATE_AFTER_MS);
   }
 
   return (
     <motion.a
       className="button circle tonal"
-      href={href}
+      href={target}
       aria-label="Acompanhar"
       title="Acompanhar"
       onClick={go}

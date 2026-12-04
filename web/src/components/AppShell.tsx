@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { Link, Outlet, useMatches, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
 
 import type { Theme } from "../api/types";
 import { useLogout, useSetTheme } from "../auth/useAuth";
@@ -20,56 +20,38 @@ interface Destination {
   label: string;
   icon: string;
   admin?: boolean;
-  /** Served by this app (a router link); the others are still Jinja pages (a full page load). */
-  here?: boolean;
 }
 
-// The same destinations as the Jinja rail; Feed is the one this app serves so far.
 const DESTINATIONS: Destination[] = [
-  { href: "/", label: "Feed", icon: "home", here: true },
+  { href: "/", label: "Feed", icon: "home" },
   { href: "/wishes", label: "Desejos", icon: "favorite" },
   { href: "/alerts", label: "Alertas", icon: "notifications" },
   { href: "/channels", label: "Canais", icon: "campaign", admin: true },
   { href: "/status", label: "Status", icon: "monitor_heart", admin: true },
 ];
 
-function Nav({
-  className,
-  admin,
-  current,
-  onPick,
-}: {
-  className: "left" | "bottom";
-  admin: boolean;
-  /** The destination shown as active: the page we are on, or the one just tapped. */
-  current: string;
-  onPick: (href: string) => void;
-}) {
+/** The destination a path belongs to: the feed also covers coupons and product pages. */
+export function destinationOf(path: string): string {
+  if (path === "/" || path === "/cupons" || path.startsWith("/cupons/") || path.startsWith("/produto/")) return "/";
+  const found = DESTINATIONS.find((d) => d.href !== "/" && (path === d.href || path.startsWith(`${d.href}/`)));
+  return found?.href ?? "";
+}
+
+function Nav({ className, admin, current }: { className: "left" | "bottom"; admin: boolean; current: string }) {
   const { transition } = useMotion();
   return (
     <nav className={className} aria-label="Navegação principal">
       {DESTINATIONS.filter((d) => admin || !d.admin).map((d) => {
         const active = d.href === current;
-        const body = (
-          <>
+        return (
+          <Link key={d.href} to={d.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
             {active ? (
               // One pill shared by every destination: it slides to the one that becomes active.
               <motion.span layoutId={`nav-pill-${className}`} className="nav-pill" transition={transition("spatial", "default")} />
             ) : null}
             <Icon name={d.icon} />
             <span>{d.label}</span>
-          </>
-        );
-        const props = { className: active ? "active" : undefined, "aria-current": active ? ("page" as const) : undefined };
-        return d.here ? (
-          <Link key={d.href} to={d.href} {...props} onClick={() => onPick(d.href)}>
-            {body}
           </Link>
-        ) : (
-          // Still a Jinja page: a full page load, but the pill starts sliding at the tap.
-          <a key={d.href} href={d.href} {...props} onClick={() => onPick(d.href)}>
-            {body}
-          </a>
         );
       })}
     </nav>
@@ -84,7 +66,7 @@ export function AppShell() {
   const client = useQueryClient();
   const { transition, distance } = useMotion();
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState("/");
+  const current = destinationOf(useLocation().pathname);
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const admin = me.data?.user.role === "admin";
@@ -136,13 +118,13 @@ export function AppShell() {
             {title ? <span className="page-title">{title}</span> : null}
           </p>
           {admin ? (
-            <a className="button circle transparent" href="/usuarios" aria-label="Usuários" title="Usuários">
+            <Link className="button circle transparent" to="/usuarios" aria-label="Usuários" title="Usuários">
               <Icon name="group" />
-            </a>
+            </Link>
           ) : null}
-          <a className="button circle transparent" href="/perfil" aria-label="Perfil" title="Perfil">
+          <Link className="button circle transparent" to="/perfil" aria-label="Perfil" title="Perfil">
             <Icon name="person" />
-          </a>
+          </Link>
           <div className="theme-menu-wrap" ref={box}>
             <button
               ref={opener}
@@ -202,11 +184,11 @@ export function AppShell() {
           </form>
         </header>
 
-        <Nav className="left" admin={admin} current={picked} onPick={setPicked} />
+        <Nav className="left" admin={admin} current={current} />
         <main id="conteudo" className="has-page-title">
           <Outlet />
         </main>
-        <Nav className="bottom" admin={admin} current={picked} onPick={setPicked} />
+        <Nav className="bottom" admin={admin} current={current} />
       </div>
     </>
   );

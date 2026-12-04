@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { Link } from "react-router-dom";
 
 import type { OfferCard as Card } from "../api/types";
 import { Icon } from "../components/Icon";
@@ -84,13 +85,13 @@ export function OfferCard({ card, now, stagger }: Props) {
         </p>
         <h2 className="offer-title">
           {priced && card.kind === "product" ? (
-            <a
+            <Link
               className="offer-title-link"
-              href={`/produto/${card.channel_id}/${card.message_id}`}
+              to={`/produto/${card.channel_id}/${card.message_id}`}
               title="Ver o histórico de preço deste produto"
             >
               {card.title}
-            </a>
+            </Link>
           ) : (
             card.title
           )}
@@ -101,7 +102,7 @@ export function OfferCard({ card, now, stagger }: Props) {
         </p>
         {peers.length > 0 ? (
           <p className="offer-peers">
-            <a href={`/produto/${card.channel_id}/${card.message_id}`} title="Comparar este produto entre lojas">
+            <Link to={`/produto/${card.channel_id}/${card.message_id}`} title="Comparar este produto entre lojas">
               Também em{" "}
               {peers.map((p) => (
                 <span key={p.store} className={`peer${p.cheaper ? " peer-cheaper" : ""}`}>
@@ -109,7 +110,7 @@ export function OfferCard({ card, now, stagger }: Props) {
                 </span>
               ))}
               <Icon name="chevron_right" />
-            </a>
+            </Link>
           </p>
         ) : null}
         {card.sold_out || card.deleted || card.repost_count > 0 || card.seen_channels.length >= 2 || card.store_coupons > 0 ? (
@@ -117,10 +118,10 @@ export function OfferCard({ card, now, stagger }: Props) {
             {card.sold_out ? <span className="chip small flag-warn">esgotado</span> : null}
             {card.deleted ? <span className="chip small flag-error">removida</span> : null}
             {card.store_coupons > 0 ? (
-              <a className="chip small tonal-chip store-coupons" href={`/cupons?loja=${encodeURIComponent(card.store ?? "")}`}>
+              <Link className="chip small tonal-chip store-coupons" to={`/cupons?loja=${encodeURIComponent(card.store ?? "")}`}>
                 <Icon name="confirmation_number" />
                 {card.store_coupons} {card.store_coupons === 1 ? "cupom" : "cupons"} da loja
-              </a>
+              </Link>
             ) : null}
             {card.seen_channels.length >= 2 ? (
               <span className="chip small">visto em {card.seen_channels.length} canais</span>
