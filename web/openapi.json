@@ -64,6 +64,19 @@
         "title": "CouponTierOut",
         "type": "object"
       },
+      "EnabledIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "EnabledIn",
+        "type": "object"
+      },
       "FeedOut": {
         "properties": {
           "items": {
@@ -787,6 +800,26 @@
         "title": "OfferCardOut",
         "type": "object"
       },
+      "PasswordIn": {
+        "properties": {
+          "current": {
+            "maxLength": 1000,
+            "title": "Current",
+            "type": "string"
+          },
+          "new": {
+            "maxLength": 1000,
+            "title": "New",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "new"
+        ],
+        "title": "PasswordIn",
+        "type": "object"
+      },
       "PeerOut": {
         "description": "The same product in another store: its latest price.",
         "properties": {
@@ -972,6 +1005,19 @@
         "title": "RetroOut",
         "type": "object"
       },
+      "SentOut": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "title": "SentOut",
+        "type": "object"
+      },
       "StoreOfferOut": {
         "properties": {
           "at": {
@@ -1111,6 +1157,45 @@
         "title": "StoreRowOut",
         "type": "object"
       },
+      "TelegramIn": {
+        "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          }
+        },
+        "required": [
+          "chat_id"
+        ],
+        "title": "TelegramIn",
+        "type": "object"
+      },
+      "ThemeIn": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "system",
+              "dark",
+              "light"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ThemeIn",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "id": {
@@ -1125,6 +1210,17 @@
             "title": "Role",
             "type": "string"
           },
+          "telegram_chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Chat Id"
+          },
           "telegram_configured": {
             "title": "Telegram Configured",
             "type": "boolean"
@@ -1138,7 +1234,8 @@
           "id",
           "username",
           "role",
-          "telegram_configured"
+          "telegram_configured",
+          "telegram_chat_id"
         ],
         "title": "UserOut",
         "type": "object"
@@ -1181,6 +1278,102 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WishIn": {
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "excluded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Excluded Terms",
+            "type": "array"
+          },
+          "max_price_cents": {
+            "maximum": 4.611686018427388e+18,
+            "title": "Max Price Cents",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "required_terms": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Required Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "required_terms",
+          "max_price_cents"
+        ],
+        "title": "WishIn",
+        "type": "object"
+      },
+      "WishOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "excluded_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Terms",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "max_price_cents": {
+            "title": "Max Price Cents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Terms",
+            "type": "array"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "required_terms",
+          "excluded_terms",
+          "max_price_cents",
+          "enabled"
+        ],
+        "title": "WishOut",
         "type": "object"
       },
       "WishProductOut": {
@@ -1250,6 +1443,51 @@
           "max_price_cents"
         ],
         "title": "WishRefOut",
+        "type": "object"
+      },
+      "WishStatsOut": {
+        "properties": {
+          "last_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price Cents"
+          },
+          "match_count": {
+            "title": "Match Count",
+            "type": "integer"
+          },
+          "previous_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Price Cents"
+          },
+          "recent_prices_cents": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Recent Prices Cents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "last_price_cents",
+          "previous_price_cents",
+          "match_count",
+          "recent_prices_cents"
+        ],
+        "title": "WishStatsOut",
         "type": "object"
       }
     }
@@ -1542,6 +1780,136 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/me/password": {
+      "put": {
+        "operationId": "change_password_api_v1_me_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/telegram": {
+      "put": {
+        "operationId": "save_chat_api_v1_me_telegram_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Chat",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/telegram/test": {
+      "post": {
+        "operationId": "test_alert_api_v1_me_telegram_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Test Alert",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/theme": {
+      "put": {
+        "operationId": "set_theme_api_v1_me_theme_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Theme",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -1910,6 +2278,247 @@
         "summary": "Product",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/wishes": {
+      "get": {
+        "operationId": "list_wishes_api_v1_wishes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WishOut"
+                  },
+                  "title": "Response List Wishes Api V1 Wishes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Wishes",
+        "tags": [
+          "wishes"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_v1_wishes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "wishes"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}": {
+      "delete": {
+        "operationId": "delete_api_v1_wishes__wish_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "wishes"
+        ]
+      },
+      "get": {
+        "operationId": "get_api_v1_wishes__wish_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get",
+        "tags": [
+          "wishes"
+        ]
+      },
+      "put": {
+        "operationId": "update_api_v1_wishes__wish_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "wishes"
+        ]
+      }
+    },
+    "/api/v1/wishes/{wish_id}/enabled": {
+      "put": {
+        "operationId": "set_enabled_api_v1_wishes__wish_id__enabled_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wish_id",
+            "required": true,
+            "schema": {
+              "title": "Wish Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Enabled",
+        "tags": [
+          "wishes"
         ]
       }
     },

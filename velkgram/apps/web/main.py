@@ -25,6 +25,7 @@ import velkgram.offers.web as offers_web
 import velkgram.wishlist.web as wishlist_web
 from velkgram.accounts import UserCommands, ensure_admin
 from velkgram.accounts.api.router import build_auth_router
+from velkgram.accounts.api.router import build_profile_router as build_profile_api_router
 from velkgram.accounts.web.router import build_profile_router, build_users_router
 from velkgram.alerting.adapters.accounts_api import AccountsActiveUsers
 from velkgram.alerting.adapters.notify_webpush import WebPushNotifier
@@ -76,6 +77,8 @@ from velkgram.shared.adapters.clock_system import SystemClock
 from velkgram.shared.config import Settings, load_settings
 from velkgram.shared.db import Database, make_engine
 from velkgram.shared.ports import Clock
+from velkgram.wishlist.api.router import WishStats
+from velkgram.wishlist.api.router import build_wishes_router as build_wishes_api_router
 from velkgram.wishlist.web.router import build_router as build_wishlist_router
 from velkgram.wishlist.web.view import WishCardStats, format_brl, is_below_alert
 
@@ -169,6 +172,13 @@ def _wish_card_stats(conn: Database, wish_ids: Sequence[int]) -> Mapping[int, Wi
     }
 
 
+def _api_wish_stats(conn: Database, wish_ids: Sequence[int]) -> Mapping[int, WishStats]:
+    return {
+        wid: WishStats(s.last_cents, s.match_count, s.recent_prices)
+        for wid, s in offer_queries(conn).summaries(wish_ids).items()
+    }
+
+
 def _last_messages(conn: Database, channel_ids: Sequence[int]) -> Mapping[int, datetime]:
     return ingestion_queries(conn).last_message_at(channel_ids)
 
@@ -228,6 +238,12 @@ def _seed_admin(settings: Settings) -> None:
         if not is_storage_unavailable(exc):
             raise
         log.warning("admin_seed_skipped")
+
+
+def _apply_theme(response: Response, mode: str) -> None:
+    response.set_cookie(
+        THEME_COOKIE, mode, max_age=THEME_MAX_AGE, path="/", samesite="lax", httponly=True
+    )
 
 
 def create_app(
@@ -318,14 +334,7 @@ def create_app(
         if mode not in THEME_MODES:
             raise HTTPException(status_code=400, detail="Tema inválido")
         response = RedirectResponse(safe_next(next), status_code=303)
-        response.set_cookie(
-            THEME_COOKIE,
-            mode,
-            max_age=THEME_MAX_AGE,
-            path="/",
-            samesite="lax",
-            httponly=True,
-        )
+        _apply_theme(response, mode)
         return response
 
     @app.get("/sw.js", include_in_schema=False)
@@ -496,6 +505,24 @@ def create_app(
             request_retro=_request_retro,
             clock=clock,
         ),
+    )
+    api.include_router(
+        build_profile_api_router(
+            get_conn=get_conn,
+            current_user=require_api_user,
+            make_commands=make_commands,
+            send_test=send_test,
+            apply_theme=_apply_theme,
+        )
+    )
+    api.include_router(
+        build_wishes_api_router(
+            get_conn=get_conn,
+            current_user=require_api_user,
+            make_repo=wish_repo,
+            summaries=_api_wish_stats,
+            on_deleted=_wish_deleted,
+        )
     )
     app.include_router(api)
     return app

@@ -25,6 +25,7 @@ def test_login_sets_the_session_and_returns_the_user(tmp_path: Path) -> None:
         "username": "admin",
         "role": "admin",
         "telegram_configured": False,
+        "telegram_chat_id": None,
     }
     assert client.get("/api/v1/me").status_code == 200
 

@@ -11,6 +11,12 @@ from fastapi.templating import Jinja2Templates
 from velkgram.accounts.domain.models import InvalidUser, Role, User, validate_password
 from velkgram.accounts.ports.repository import UserRepository
 from velkgram.accounts.services.commands import UserCommands
+from velkgram.accounts.services.telegram_chat import (
+    BAD_CHAT,
+    INVALID,
+    describe_test_failure,
+    parse_chat_id,
+)
 from velkgram.shared.db import Database
 
 _NOTICES = {
@@ -18,29 +24,6 @@ _NOTICES = {
     "senha": "Senha alterada",
     "teste": "Alerta de teste enviado",
 }
-_NEEDS_START = frozenset({"UserIsBlockedError", "PeerIdInvalidError", "ValueError", "needs_start"})
-_BAD_CHAT = "Informe o seu id do Telegram (só números, veja @userinfobot)"
-_MAX_CHAT_ID = 2**63 - 1
-_INVALID = object()
-
-
-def parse_chat_id(raw: str) -> object:
-    """Blank clears the id, digits set it, anything else is `_INVALID`."""
-    text = raw.strip()
-    if not text:
-        return None
-    if not text.isascii() or not text.isdigit():
-        return _INVALID
-    value = int(text)
-    return value if 0 < value <= _MAX_CHAT_ID else _INVALID
-
-
-def _test_failure(code: str) -> str:
-    if code in _NEEDS_START:
-        return "Abra o bot no Telegram e toque em Iniciar, depois tente de novo"
-    if code == "disabled":
-        return "O envio pelo Telegram não está ativado neste servidor"
-    return f"Falha ao enviar o alerta de teste ({code})"
 
 
 def build_profile_router(
@@ -77,8 +60,8 @@ def build_profile_router(
         chat_id: str = Form(""),
     ) -> Response:
         chat = parse_chat_id(chat_id)
-        if chat is _INVALID:
-            return page(request, user, error=_BAD_CHAT)
+        if chat is INVALID:
+            return page(request, user, error=BAD_CHAT)
         assert chat is None or isinstance(chat, int)
         make_commands(conn).set_chat_id(user.id or 0, chat)
         return RedirectResponse("/perfil?ok=telegram", status_code=303)
@@ -108,10 +91,10 @@ def build_profile_router(
         request: Request, user: Annotated[User, Depends(current_user)]
     ) -> Response:
         if user.telegram_chat_id is None:
-            return page(request, user, error=_BAD_CHAT)
+            return page(request, user, error=BAD_CHAT)
         failure = await send_test(user.telegram_chat_id)
         if failure is not None:
-            response = page(request, user, error=_test_failure(failure))
+            response = page(request, user, error=describe_test_failure(failure))
             response.status_code = 502
             return response
         return RedirectResponse("/perfil?ok=teste", status_code=303)
@@ -202,7 +185,7 @@ def build_users_router(
             rows.append(
                 (u.username, True, "enviado")
                 if failure is None
-                else (u.username, False, _test_failure(failure))
+                else (u.username, False, describe_test_failure(failure))
             )
         return page(request, conn, test_results=rows)
 
@@ -244,8 +227,8 @@ def build_users_router(
     ) -> Response:
         existing(make_repo(conn), user_id)
         chat = parse_chat_id(chat_id)
-        if chat is _INVALID:
-            return page(request, conn, error=_BAD_CHAT)
+        if chat is INVALID:
+            return page(request, conn, error=BAD_CHAT)
         assert chat is None or isinstance(chat, int)
         make_commands(conn).set_chat_id(user_id, chat)
         return RedirectResponse("/usuarios", status_code=303)
