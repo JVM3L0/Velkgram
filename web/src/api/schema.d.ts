@@ -1001,6 +1001,8 @@ export interface components {
         ProductOut: {
             /** Channel Id */
             channel_id: string;
+            /** Chart Svg */
+            chart_svg: string;
             insight: components["schemas"]["InsightOut"];
             /** Message Id */
             message_id: string;
@@ -1204,6 +1206,8 @@ export interface components {
         };
         /** WishProductOut */
         WishProductOut: {
+            /** Chart Svg */
+            chart_svg: string;
             insight: components["schemas"]["InsightOut"];
             matches: components["schemas"]["MatchPageOut"];
             /** Points */
