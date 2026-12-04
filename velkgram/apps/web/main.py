@@ -48,6 +48,7 @@ from velkgram.apps.storage import (
     user_repo,
     wish_repo,
 )
+from velkgram.apps.web.api import build_api_router
 from velkgram.apps.web.auth import hash_password, verify_password
 from velkgram.apps.web.deps import SESSION_KEY, get_conn, require_admin, require_user
 from velkgram.apps.web.nav import nav_items
@@ -459,4 +460,5 @@ def create_app(
         ),
         dependencies=[Depends(require_user)],
     )
+    app.include_router(build_api_router())
     return app

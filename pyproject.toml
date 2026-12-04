@@ -73,12 +73,12 @@ name = "accounts boundary"
 type = "forbidden"
 source_modules = ["velkgram.accounts"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
-  "velkgram.reporting.domain", "velkgram.reporting.ports", "velkgram.reporting.services", "velkgram.reporting.adapters", "velkgram.reporting.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
+  "velkgram.reporting.domain", "velkgram.reporting.ports", "velkgram.reporting.services", "velkgram.reporting.adapters", "velkgram.reporting.web", "velkgram.reporting.api",
 ]
 allow_indirect_imports = true
 
@@ -87,12 +87,12 @@ name = "channels boundary"
 type = "forbidden"
 source_modules = ["velkgram.channels"]
 forbidden_modules = [
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
   "velkgram.reporting",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -101,12 +101,12 @@ name = "wishlist boundary"
 type = "forbidden"
 source_modules = ["velkgram.wishlist"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
   "velkgram.reporting",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -115,12 +115,12 @@ name = "ingestion boundary"
 type = "forbidden"
 source_modules = ["velkgram.ingestion"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
   "velkgram.reporting",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -129,12 +129,12 @@ name = "alerting boundary"
 type = "forbidden"
 source_modules = ["velkgram.alerting"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
   "velkgram.reporting",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -143,12 +143,12 @@ name = "reporting boundary"
 type = "forbidden"
 source_modules = ["velkgram.reporting"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
-  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
+  "velkgram.offers.domain", "velkgram.offers.ports", "velkgram.offers.services", "velkgram.offers.adapters", "velkgram.offers.web", "velkgram.offers.api",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -157,12 +157,12 @@ name = "offers boundary"
 type = "forbidden"
 source_modules = ["velkgram.offers"]
 forbidden_modules = [
-  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web",
-  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web",
-  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web",
-  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web",
+  "velkgram.channels.domain", "velkgram.channels.ports", "velkgram.channels.services", "velkgram.channels.adapters", "velkgram.channels.web", "velkgram.channels.api",
+  "velkgram.wishlist.domain", "velkgram.wishlist.ports", "velkgram.wishlist.services", "velkgram.wishlist.adapters", "velkgram.wishlist.web", "velkgram.wishlist.api",
+  "velkgram.ingestion.domain", "velkgram.ingestion.ports", "velkgram.ingestion.services", "velkgram.ingestion.adapters", "velkgram.ingestion.web", "velkgram.ingestion.api",
+  "velkgram.alerting.domain", "velkgram.alerting.ports", "velkgram.alerting.services", "velkgram.alerting.adapters", "velkgram.alerting.web", "velkgram.alerting.api",
   "velkgram.reporting",
-  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web",
+  "velkgram.accounts.domain", "velkgram.accounts.ports", "velkgram.accounts.services", "velkgram.accounts.adapters", "velkgram.accounts.web", "velkgram.accounts.api",
 ]
 allow_indirect_imports = true
 
@@ -176,8 +176,8 @@ forbidden_modules = ["velkgram.channels", "velkgram.wishlist", "velkgram.ingesti
 name = "domain is pure (rule 1)"
 type = "forbidden"
 source_modules = ["velkgram.*.domain"]
-forbidden_modules = ["sqlite3", "httpx", "telethon", "fastapi", "starlette", "jinja2",
-  "velkgram.*.ports", "velkgram.*.services", "velkgram.*.adapters", "velkgram.*.web",
+forbidden_modules = ["sqlite3", "httpx", "telethon", "fastapi", "starlette", "jinja2", "pydantic",
+  "velkgram.*.ports", "velkgram.*.services", "velkgram.*.adapters", "velkgram.*.web", "velkgram.*.api",
   "velkgram.shared.db", "velkgram.shared.config", "velkgram.shared.adapters", "velkgram.shared.logging",
   "velkgram.shared.migrate", "velkgram.shared.ports", "velkgram.apps"]
 allow_indirect_imports = true
@@ -186,14 +186,14 @@ allow_indirect_imports = true
 name = "services do no I/O (rule 2)"
 type = "forbidden"
 source_modules = ["velkgram.*.services"]
-forbidden_modules = ["sqlite3", "httpx", "telethon", "fastapi", "starlette", "jinja2",
-  "velkgram.*.adapters", "velkgram.*.web", "velkgram.shared.db", "velkgram.shared.adapters", "velkgram.apps"]
+forbidden_modules = ["sqlite3", "httpx", "telethon", "fastapi", "starlette", "jinja2", "pydantic",
+  "velkgram.*.adapters", "velkgram.*.web", "velkgram.*.api", "velkgram.shared.db", "velkgram.shared.adapters", "velkgram.apps"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "only apps import adapters (rule 4)"
 type = "forbidden"
-source_modules = ["velkgram.wishlist.web", "velkgram.channels.web", "velkgram.ingestion.web", "velkgram.alerting.web", "velkgram.offers.web", "velkgram.*.ports", "velkgram.shared.events", "velkgram.shared.ports",
+source_modules = ["velkgram.wishlist.web", "velkgram.wishlist.api", "velkgram.channels.web", "velkgram.channels.api", "velkgram.ingestion.web", "velkgram.ingestion.api", "velkgram.alerting.web", "velkgram.alerting.api", "velkgram.offers.web", "velkgram.offers.api", "velkgram.accounts.api", "velkgram.*.ports", "velkgram.shared.events", "velkgram.shared.ports",
   "velkgram.shared.text", "velkgram.shared.deals", "velkgram.shared.config", "velkgram.shared.db", "velkgram.shared.logging", "velkgram.shared.migrate"]
 forbidden_modules = ["velkgram.*.adapters", "velkgram.apps"]
 allow_indirect_imports = true
