@@ -121,7 +121,8 @@ export function Login() {
                 aria-pressed={show}
                 onClick={() => setShow((v) => !v)}
               >
-                <Icon name={show ? "visibility_off" : "visibility"} />
+                <Icon name="visibility" />
+                {show ? <span className="peek-strike" aria-hidden="true" /> : null}
               </button>
             </div>
             <motion.button

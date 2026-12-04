@@ -23,6 +23,23 @@ test("an anonymous visit lands on the login, and a wrong password is explained",
   await expect(page.getByRole("alert")).toContainText("Usuário ou senha incorretos");
 });
 
+test("the eye shows the password and a selection does not bring the dots back", async ({ page }) => {
+  await page.goto("login");
+  const field = page.getByLabel("Senha", { exact: true });
+  await field.click();
+  await page.keyboard.type("minhasenha");
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(field).toHaveValue("minhasenha");
+  const shown = await field.evaluate((el) => getComputedStyle(el).color);
+  expect(shown).not.toBe("rgba(0, 0, 0, 0)"); // the text is visible, not the transparent one
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await field.click();
+  await page.keyboard.press("Control+A");
+  const hidden = await field.evaluate((el) => getComputedStyle(el, "::selection").color);
+  expect(hidden === "rgba(0, 0, 0, 0)" || hidden === "transparent").toBe(true);
+});
+
 test("login, the feed, a filter and the new-offers banner", async ({ page, request }) => {
   test.setTimeout(90_000); // the banner waits for the 30 s poll
   await login(page);
