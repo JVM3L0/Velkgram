@@ -10,6 +10,8 @@ import { useMotion } from "../motion/useMotion";
 import { PushBanner, detachPushDevice } from "../push";
 import { Icon } from "./Icon";
 
+const RAIL_KEY = "rail-collapsed";
+
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "Sistema" },
   { value: "dark", label: "Escuro" },
@@ -38,24 +40,73 @@ export function destinationOf(path: string): string {
   return found?.href ?? "";
 }
 
-function Nav({ className, admin, current }: { className: "left" | "bottom"; admin: boolean; current: string }) {
+function Nav({
+  className,
+  admin,
+  current,
+  collapsed,
+  onToggle,
+}: {
+  className: "left" | "bottom";
+  admin: boolean;
+  current: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
+}) {
   const { transition } = useMotion();
+  const links = DESTINATIONS.filter((d) => admin || !d.admin).map((d) => {
+    const active = d.href === current;
+    return (
+      <Link
+        key={d.href}
+        to={d.href}
+        className={active ? "active" : undefined}
+        aria-current={active ? "page" : undefined}
+        title={collapsed ? d.label : undefined}
+      >
+        {active ? (
+          // One pill shared by every destination: it slides to the one that becomes active.
+          <motion.span layoutId={`nav-pill-${className}`} className="nav-pill" transition={transition("spatial", "default")} />
+        ) : null}
+        <Icon name={d.icon} />
+        <span>{d.label}</span>
+      </Link>
+    );
+  });
+  if (className === "bottom") {
+    return (
+      <nav className="bottom" aria-label="Navegação principal">
+        {links}
+      </nav>
+    );
+  }
   return (
-    <nav className={className} aria-label="Navegação principal">
-      {DESTINATIONS.filter((d) => admin || !d.admin).map((d) => {
-        const active = d.href === current;
-        return (
-          <Link key={d.href} to={d.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
-            {active ? (
-              // One pill shared by every destination: it slides to the one that becomes active.
-              <motion.span layoutId={`nav-pill-${className}`} className="nav-pill" transition={transition("spatial", "default")} />
-            ) : null}
-            <Icon name={d.icon} />
-            <span>{d.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    // `layout` lets the rail's width follow the labels coming and going on the spatial spring.
+    <motion.nav
+      className="left"
+      aria-label="Navegação principal"
+      layout
+      style={{ borderRadius: "2rem" }}
+      transition={transition("spatial", "default")}
+    >
+      <button
+        type="button"
+        className="rail-toggle"
+        aria-label={collapsed ? "Expandir o menu" : "Recolher o menu"}
+        aria-expanded={!collapsed}
+        title={collapsed ? "Expandir o menu" : "Recolher o menu"}
+        onClick={onToggle}
+      >
+        <motion.span
+          style={{ display: "inline-flex" }}
+          animate={{ rotate: collapsed ? 0 : 180 }}
+          transition={transition("spatial", "fast")}
+        >
+          <Icon name="chevron_right" />
+        </motion.span>
+      </button>
+      {links}
+    </motion.nav>
   );
 }
 
@@ -68,6 +119,13 @@ export function AppShell() {
   const { transition, distance } = useMotion();
   const [open, setOpen] = useState(false);
   const current = destinationOf(useLocation().pathname);
+  // The rail can shrink to its icons; the choice is remembered on this device.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  const toggleRail = () =>
+    setCollapsed((c) => {
+      localStorage.setItem(RAIL_KEY, c ? "0" : "1");
+      return !c;
+    });
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const admin = me.data?.user.role === "admin";
@@ -115,7 +173,7 @@ export function AppShell() {
       <a className="sr-only" href="#conteudo">
         Pular para o conteúdo
       </a>
-      <div className="shell">
+      <div className={`shell${collapsed ? " rail-collapsed" : ""}`}>
         <header className="appbar">
           <p className="title">
             <span className="brand">Velkgram</span>
@@ -188,7 +246,7 @@ export function AppShell() {
           </form>
         </header>
 
-        <Nav className="left" admin={admin} current={current} />
+        <Nav className="left" admin={admin} current={current} collapsed={collapsed} onToggle={toggleRail} />
         <main id="conteudo" className="has-page-title">
           <PushBanner />
           <Outlet />

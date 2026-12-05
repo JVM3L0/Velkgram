@@ -12,10 +12,9 @@ import { useMotion } from "../motion/useMotion";
 import { KeycapsHero } from "./KeycapsHero";
 import { PasswordShapes } from "./PasswordShapes";
 import {
-  FORM_SHAPES,
   FORM_SHAPES_COMPACT,
-  HERO_SHAPES,
   HERO_SHAPES_COMPACT,
+  PAGE_SHAPES,
   ShapeField,
 } from "./ShapeField";
 
@@ -65,16 +64,14 @@ export function Login() {
 
   return (
     <div className="login-page">
+      {compact ? null : <ShapeField shapes={PAGE_SHAPES} opacity={0.3} />}
       <motion.aside
         className="login-hero"
-        initial={compact ? { opacity: 0 } : { clipPath: "inset(40% 32% 40% 32% round 3rem)", rotate: reduced ? 0 : -6 }}
-        animate={compact ? { opacity: 1 } : { clipPath: "inset(0% 0% 0% 0% round 2.5rem)", rotate: 0 }}
-        transition={{ clipPath: transition("spatial", "slow"), rotate: transition("spatial", "slow"), opacity: transition("effects", "default") }}
+        initial={{ opacity: 0, y: distance(24) }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ y: transition("spatial", "slow"), opacity: transition("effects", "default") }}
       >
-        <ShapeField
-          shapes={compact ? HERO_SHAPES_COMPACT : HERO_SHAPES}
-          opacity={compact ? 0.28 : 0.07}
-        />
+        {compact ? <ShapeField shapes={HERO_SHAPES_COMPACT} opacity={0.28} /> : null}
         <KeycapsHero pressed={pressed} failed={!!error} />
         <motion.div
           className="login-hero-copy"
@@ -90,7 +87,7 @@ export function Login() {
       </motion.aside>
 
       <div className="login-side">
-        <ShapeField shapes={compact ? FORM_SHAPES_COMPACT : FORM_SHAPES} opacity={compact ? 0.28 : 0.3} />
+        {compact ? <ShapeField shapes={FORM_SHAPES_COMPACT} opacity={0.28} /> : null}
         <main className="auth login-main">
         <motion.section
           className="login-card"

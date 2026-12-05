@@ -28,3 +28,22 @@ nav.bottom {
   }
   .top-fab { inset-block-end: 1.5rem; }
 }
+
+/* The rail's own toggle, and the icons-only rail. */
+nav.left .rail-toggle {
+  align-self: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border-radius: 50%;
+  background-color: transparent !important; /* Beer paints every button in the app colour */
+  color: var(--on-surface-variant) !important;
+  box-shadow: none;
+}
+nav.left .rail-toggle:hover { background-color: var(--surface-container-high) !important; }
+@media (max-width: 599.98px) { nav.left .rail-toggle { display: none; } }
+.rail-collapsed nav.left a > span:not(.nav-pill) { display: none; }
+.rail-collapsed nav.left a { min-block-size: 3rem; }
+@media (min-width: 600px) { .rail-collapsed nav.left { inline-size: 4.5rem; min-inline-size: 4.5rem; } }

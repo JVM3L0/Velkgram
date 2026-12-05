@@ -359,3 +359,23 @@ test("Escape closes the filter sheet", async () => {
   fireEvent(panel, new Event("cancel", { cancelable: true }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
+
+test("the rail shrinks to its icons and the choice is remembered", async () => {
+  localStorage.removeItem("rail-collapsed");
+  mockApi(base);
+  const { container, unmount } = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  const shell = () => container.querySelector(".shell") as HTMLElement;
+  expect(shell()).not.toHaveClass("rail-collapsed");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Recolher o menu" }));
+  expect(shell()).toHaveClass("rail-collapsed");
+  expect(localStorage.getItem("rail-collapsed")).toBe("1");
+  expect(screen.getByRole("button", { name: "Expandir o menu" })).toHaveAttribute("aria-expanded", "false");
+  unmount();
+  const again = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  expect(again.container.querySelector(".shell")).toHaveClass("rail-collapsed"); // remembered
+  await userEvent.setup().click(screen.getByRole("button", { name: "Expandir o menu" }));
+  expect(again.container.querySelector(".shell")).not.toHaveClass("rail-collapsed");
+  localStorage.removeItem("rail-collapsed");
+});

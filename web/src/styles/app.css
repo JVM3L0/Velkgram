@@ -82,13 +82,7 @@
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "hero form";
   }
-  .login-hero {
-    margin: 1rem;
-    border-radius: 2.5rem;
-    padding: 3rem;
-    background-color: #1b1a1e;
-    color: #f6f4f1;
-  }
+  .login-hero { margin: 0; padding: 3rem; }
   .login-keys { inline-size: min(34vw, 26rem); }
   .login-hero .login-brand { font-size: 2.25rem; }
   .login-tagline { font-size: 1.125rem; }
@@ -132,7 +126,9 @@
 .shape-field { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .field-shape { position: absolute; }
 .field-shape > svg { inline-size: 100%; block-size: 100%; overflow: visible; }
-.login-hero { position: relative; }
+.login-page.login-page { position: relative; overflow: hidden; }
+.login-hero, .login-side.login-side { position: relative; z-index: 1; }
+.login-page > .shape-field { z-index: 0; }
 .login-hero > :not(.shape-field), .login-side > :not(.shape-field) { position: relative; z-index: 1; }
 
 /* Skeleton cards: the card's own frame with grey blocks where the content goes. */

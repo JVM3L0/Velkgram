@@ -105,28 +105,6 @@ export function ShapeField({ shapes, opacity }: { shapes: ShapeSpec[]; opacity: 
   );
 }
 
-// Around the form: the corners and edges stay busy, the middle (the card) stays quiet.
-export const FORM_SHAPES: ShapeSpec[] = [
-  { shape: 5, x: 4, y: 6, size: 9, rotate: -10, fill: 0, depth: 10 },
-  { shape: 10, x: 74, y: 2, size: 8, rotate: 12, fill: 1, depth: 14 },
-  { shape: 2, x: 88, y: 46, size: 6, rotate: 8, fill: 3, depth: 18 },
-  { shape: 8, x: 2, y: 64, size: 8, rotate: -14, fill: 2, depth: 12 },
-  { shape: 6, x: 64, y: 78, size: 10, rotate: 6, fill: 4, depth: 8 },
-  { shape: 3, x: 36, y: 2, size: 4.5, rotate: -8, fill: 5, depth: 22 },
-  { shape: 4, x: 22, y: 84, size: 5.5, rotate: 16, fill: 1, depth: 20 },
-  { shape: 0, x: 90, y: 86, size: 4, rotate: 0, fill: 0, depth: 24 },
-  { shape: 11, x: 10, y: 38, size: 4, rotate: 20, fill: 3, depth: 26 },
-];
-
-// On the ink panel: paper-coloured, much fainter, kept away from the keycaps.
-export const HERO_SHAPES: ShapeSpec[] = [
-  { shape: 10, x: -4, y: -4, size: 10, rotate: 8, fill: "#f6f4f1", depth: 8 },
-  { shape: 6, x: 76, y: -6, size: 9, rotate: -6, fill: "#f6f4f1", depth: 10 },
-  { shape: 8, x: 80, y: 66, size: 11, rotate: 10, fill: "#f6f4f1", depth: 8 },
-  { shape: 2, x: -3, y: 70, size: 8, rotate: -12, fill: "#f6f4f1", depth: 12 },
-  { shape: 4, x: 44, y: 88, size: 5, rotate: 14, fill: "#f6f4f1", depth: 18 },
-];
-
 // Compact screens: no panel and no shapes behind the text. A few pastel ones frame the keycaps in
 // the header and the empty space under the button; the form itself stays clear.
 export const HERO_SHAPES_COMPACT: ShapeSpec[] = [
@@ -139,4 +117,19 @@ export const FORM_SHAPES_COMPACT: ShapeSpec[] = [
   { shape: 6, x: -6, y: 84, size: 6, rotate: 6, fill: 4, depth: 8 },
   { shape: 4, x: 82, y: 86, size: 5, rotate: -12, fill: 1, depth: 10 },
   { shape: 3, x: 40, y: 93, size: 3.5, rotate: 8, fill: 5, depth: 14 },
+];
+
+// Wide screens: one field over the whole page (no panel, no clipping), the same pastels everywhere.
+// The keycaps sit left of centre and the form right of it: the shapes keep to the edges, the top and
+// bottom and the gap between them.
+export const PAGE_SHAPES: ShapeSpec[] = [
+  { shape: 5, x: 2, y: 4, size: 14, rotate: -10, fill: 0, depth: 10 },
+  { shape: 10, x: 45, y: 2, size: 9, rotate: 12, fill: 1, depth: 14 },
+  { shape: 2, x: 90, y: 7, size: 7, rotate: 8, fill: 3, depth: 18 },
+  { shape: 8, x: 3, y: 70, size: 12, rotate: -14, fill: 2, depth: 12 },
+  { shape: 6, x: 47, y: 76, size: 11, rotate: 6, fill: 4, depth: 8 },
+  { shape: 3, x: 92, y: 60, size: 6, rotate: -8, fill: 5, depth: 22 },
+  { shape: 4, x: 24, y: 88, size: 6, rotate: 16, fill: 1, depth: 20 },
+  { shape: 0, x: 88, y: 86, size: 8, rotate: 0, fill: 0, depth: 24 },
+  { shape: 11, x: 55, y: 28, size: 5, rotate: 20, fill: 3, depth: 26 },
 ];
