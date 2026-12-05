@@ -46,4 +46,6 @@ nav.left .rail-toggle:hover { background-color: var(--surface-container-high) !i
 @media (max-width: 599.98px) { nav.left .rail-toggle { display: none; } }
 .rail-collapsed nav.left a > span:not(.nav-pill) { display: none; }
 .rail-collapsed nav.left a { min-block-size: 3rem; }
+/* With the labels gone the icon is centred in its 3rem link: the pill follows it. */
+.rail-collapsed nav.left .nav-pill { inset-block-start: 50%; translate: -50% -50%; }
 @media (min-width: 600px) { .rail-collapsed nav.left { inline-size: 4.5rem; min-inline-size: 4.5rem; } }
