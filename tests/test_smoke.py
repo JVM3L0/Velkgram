@@ -9,7 +9,7 @@ PACKAGES = [
     *(
         f"velkgram.{module}.{layer}"
         for module in ("channels", "wishlist", "ingestion", "alerting")
-        for layer in ("domain", "ports", "services", "adapters", "web")
+        for layer in ("domain", "ports", "services", "adapters", "api")
     ),
     "velkgram.reporting",
     "velkgram.reporting.ports",
