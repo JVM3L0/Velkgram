@@ -3,8 +3,11 @@
 :root { --lift: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08); }
 
 nav.bottom {
-  inset: auto 0.75rem 0.75rem;
+  /* Beer adds the safe-area inset (--bottom) as padding and height: with the browser bar hidden it
+     pushed the icons up inside the pill. The pill floats instead, lifted by the inset itself. */
+  inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   block-size: 4.5rem;
+  padding-block: 0;
   border-radius: 2.25rem;
   background-color: color-mix(in srgb, var(--surface-container-high) 90%, transparent);
   -webkit-backdrop-filter: blur(16px);
@@ -13,7 +16,7 @@ nav.bottom {
   padding-inline: 0.5rem;
 }
 /* Above the pill: the back-to-top button clears it. */
-.top-fab { inset-block-end: 6.25rem; }
+.top-fab { inset-block-end: calc(6.25rem + env(safe-area-inset-bottom, 0px)); }
 
 @media (min-width: 600px) {
   nav.left {
