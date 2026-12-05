@@ -5,6 +5,7 @@ import { RequireAuth } from "../auth/RequireAuth";
 import { AppShell } from "../components/AppShell";
 import { FeedPage } from "../feed/FeedPage";
 import { Login } from "../pages/Login";
+import { NotFound } from "../pages/NotFound";
 import { alertRoutes } from "../routes/alerts";
 import { adminRoutes } from "../routes/admin";
 import { couponRoutes } from "../routes/coupons";
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
           ...alertRoutes,
           ...profileRoutes,
           { element: <RequireAdmin />, children: adminRoutes },
+          { path: "*", element: <NotFound />, handle: { title: "Não encontrada" } },
         ],
       },
     ],

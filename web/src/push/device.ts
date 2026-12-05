@@ -79,6 +79,18 @@ export async function disable(userId: number): Promise<void> {
   store(localStorage, enabledKey(userId), "0"); // keeps healing from turning it back on
 }
 
+/**
+ * Leaves the push subscription of this device before a logout, so the next person to use it does
+ * not receive the previous user's alerts. The "enabled" flag stays: logging in again heals it.
+ */
+export async function detach(): Promise<void> {
+  if (!isSupported()) return;
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  await api.post<void>("/push/unsubscribe", { endpoint: subscription.endpoint });
+  await subscription.unsubscribe();
+}
+
 export async function snapshot(): Promise<DeviceSnapshot> {
   const supported = isSupported();
   const subscription = supported ? await currentSubscription().catch(() => null) : null;

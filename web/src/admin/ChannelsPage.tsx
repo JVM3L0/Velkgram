@@ -72,11 +72,10 @@ function ChannelRow({
           {...{ popovertarget: `channel-menu-${channel.id}` }}
           aria-label="Mais ações"
           title="Mais ações"
-          aria-haspopup="menu"
         >
           <Icon name="more_vert" />
         </button>
-        <div id={`channel-menu-${channel.id}`} className="vg-menu row-menu" popover="auto" role="menu">
+        <div id={`channel-menu-${channel.id}`} className="vg-menu row-menu" popover="auto">
           <form
             className="inline"
             onSubmit={(e) => {

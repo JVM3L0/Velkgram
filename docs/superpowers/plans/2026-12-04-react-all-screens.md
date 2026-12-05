@@ -2,7 +2,7 @@
 
 **Goal:** Rebuild every remaining Jinja screen in the React front (`web/`), serve the front at `/`, delete the Jinja pages, then prepare the deploy, review and push.
 
-**Status:** Phases 1-3 done (screens built by four parallel agents, merged, Jinja removed, the front served at `/`); phase 4 (deploy checks, review, push) in progress. Decided with the owner on 2026-12-04: all screens, then remove Jinja, then deploy prep, review, fixes and push (the owner authorised that push).
+**Status:** Phases 1-3 done (screens built by four parallel agents, merged, Jinja removed, the front served at `/`); phase 4 done: the image builds and answers (static, API, shell fallback, health), two read-only reviews were run and their findings fixed (logout drops the push subscription, a catch-all route, CSP and security headers on the front, JSON 404 under /api, dead code and python-multipart removed, an image build job in CI). Pushed on 2026-12-05. Decided with the owner on 2026-12-04: all screens, then remove Jinja, then deploy prep, review, fixes and push (the owner authorised that push).
 
 ## Rules for every screen (the brief)
 - **Markup source:** the Jinja template of the page (path listed per screen) and its web router (`velkgram/<module>/web/router.py`) for behaviour and error texts. Reproduce the same markup and class names: the stylesheet (`src/styles/jinja/velkgram.css` + Beer CSS) is shared, so the look comes for free. User-facing text stays Portuguese, identical to the template.

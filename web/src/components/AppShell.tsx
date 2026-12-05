@@ -7,7 +7,7 @@ import type { Theme } from "../api/types";
 import { useLogout, useSetTheme } from "../auth/useAuth";
 import { useMe } from "../auth/useMe";
 import { useMotion } from "../motion/useMotion";
-import { PushBanner } from "../push";
+import { PushBanner, detachPushDevice } from "../push";
 import { Icon } from "./Icon";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -98,7 +98,10 @@ export function AppShell() {
     };
   }, [open]);
 
-  function leave() {
+  async function leave() {
+    // The session is still valid here, which the unsubscribe call needs; a failure must not trap
+    // the user in the app.
+    if (me.data?.push_available) await detachPushDevice().catch(() => undefined);
     logout.mutate(undefined, {
       onSuccess: () => {
         client.clear();
@@ -175,7 +178,7 @@ export function AppShell() {
             className="inline"
             onSubmit={(e) => {
               e.preventDefault();
-              leave();
+              void leave();
             }}
           >
             <button className="transparent" type="submit" aria-label="Sair" title="Sair">

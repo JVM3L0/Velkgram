@@ -1,9 +1,16 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { detachPushDevice } from "../push";
 import { FEED_STUBS, ME, apiError, json, mockApi, renderApp } from "../test/utils";
 
+vi.mock("../push", async (original) => ({
+  ...(await original<typeof import("../push")>()),
+  detachPushDevice: vi.fn().mockResolvedValue(undefined),
+}));
+
 afterEach(() => {
+  vi.mocked(detachPushDevice).mockClear();
   vi.unstubAllGlobals();
   document.body.classList.remove("light", "dark");
 });
@@ -163,4 +170,43 @@ test("the password shows as one shape per character, and the eye shows the text"
   expect(field).toHaveAttribute("type", "text");
   await user.clear(field);
   await waitFor(() => expect(container.querySelectorAll(".pw-shape")).toHaveLength(0));
+});
+
+test("logging out first drops this device's push subscription, only when push is available", async () => {
+  const order: string[] = [];
+  vi.mocked(detachPushDevice).mockImplementation(async () => {
+    order.push("detach");
+  });
+  let alive = true;
+  mockApi({
+    ...FEED_STUBS,
+    "GET /me": () => (alive ? json({ ...ME, push_available: true }) : apiError(401, "unauthenticated", "x")),
+    "POST /auth/logout": () => {
+      order.push("logout");
+      alive = false;
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { router } = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Sair" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  expect(order).toEqual(["detach", "logout"]); // while the session still exists
+});
+
+test("without push the logout does not touch the push device", async () => {
+  let alive = true;
+  mockApi({
+    ...FEED_STUBS,
+    "GET /me": () => (alive ? json(ME) : apiError(401, "unauthenticated", "x")),
+    "POST /auth/logout": () => {
+      alive = false;
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { router } = renderApp("/");
+  await screen.findByLabelText("Buscar ofertas");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Sair" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  expect(detachPushDevice).not.toHaveBeenCalled();
 });

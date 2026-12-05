@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useHref, useNavigate } from "react-router-dom";
 
 import { useMotion } from "../motion/useMotion";
@@ -18,6 +18,8 @@ const HEART =
 export function FollowButton({ href }: { href: string }) {
   const { transition, reduced } = useMotion();
   const [followed, setFollowed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []); // leaving the page cancels the pending open
   const navigate = useNavigate();
   const target = useHref(href);
 
@@ -25,7 +27,7 @@ export function FollowButton({ href }: { href: string }) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     setFollowed(true);
-    setTimeout(() => navigate(href), reduced ? 0 : NAVIGATE_AFTER_MS);
+    timer.current = setTimeout(() => navigate(href), reduced ? 0 : NAVIGATE_AFTER_MS);
   }
 
   return (

@@ -1,6 +1,6 @@
 # React front in `web/`
 
-Date: 2026-12-04. Status: accepted (open points taken as proposed). Plan: `docs/superpowers/plans/2026-12-04-velkgram-react-front.md`. Builds on
+Date: 2026-12-04. Status: implemented (every screen; the Jinja pages are removed). Plan: `docs/superpowers/plans/2026-12-04-velkgram-react-front.md`. Builds on
 `2026-12-04-velkgram-api-v1-design.md` (the contract) and the "Front layout" note in `CLAUDE.md`.
 
 ## Relation to the 2026-11-13 front-end spec

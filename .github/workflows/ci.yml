@@ -49,6 +49,15 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  image:
+    # The Docker build runs the front's Node stage too: a broken image must fail here, not at deploy.
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t velkgram:ci .
+
   check:
     needs: changes
     if: needs.changes.outputs.backend == 'true'

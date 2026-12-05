@@ -33,3 +33,14 @@ test("coupons and product pages belong to the feed destination", () => {
   expect(destinationOf("/wishes/3/edit")).toBe("/wishes");
   expect(destinationOf("/perfil")).toBe("");
 });
+
+test("an address that is no screen shows a way back instead of the router's error page", async () => {
+  const { NotFound } = await import("../pages/NotFound");
+  const { MemoryRouter } = await import("react-router-dom");
+  const { getByRole } = render(
+    <MemoryRouter>
+      <NotFound />
+    </MemoryRouter>,
+  );
+  expect(getByRole("link", { name: "Voltar às ofertas" })).toHaveAttribute("href", "/");
+});

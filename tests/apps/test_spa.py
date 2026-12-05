@@ -77,6 +77,9 @@ def test_the_api_the_pictures_and_the_health_check_are_not_swallowed(
     assert client.get("/api/v1/me").status_code == 401  # the API's own answer
     unknown = client.get("/api/v1/nope")
     assert unknown.status_code == 404 and "shell" not in unknown.text
+    assert (
+        unknown.json()["error"]["code"] == "not_found"
+    )  # the API's error shape, not an empty body
     assert client.get("/img/1/2").status_code == 401  # needs a session; not the shell
     assert client.get("/img/missing").status_code in (401, 404)
     assert client.get("/healthz").json() == {"status": "ok"}
@@ -97,3 +100,14 @@ def test_head_is_answered_like_get(tmp_path: Path, dist: Path) -> None:
 def test_without_a_build_the_front_does_not_exist(tmp_path: Path) -> None:
     assert _client(tmp_path, tmp_path / "missing").get("/").status_code == 404
     assert _client(tmp_path, None).get("/login").status_code == 404
+
+
+def test_the_front_is_sent_with_its_security_headers(tmp_path: Path, dist: Path) -> None:
+    client = _client(tmp_path, dist)
+    for path in ("/", "/assets/app-abc.js", "/sw.js"):
+        h = client.get(path).headers
+        assert "frame-ancestors 'none'" in h["content-security-policy"]
+        assert "script-src 'self'" in h["content-security-policy"]
+        assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY"
+    # The API's JSON carries none of that (it is not a document).
+    assert "content-security-policy" not in client.get("/api/v1/me").headers

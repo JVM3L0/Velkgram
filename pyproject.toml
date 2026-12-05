@@ -11,7 +11,6 @@ dependencies = [
   "telethon",
   "fastapi",
   "uvicorn[standard]",
-  "python-multipart",
   "itsdangerous",
   "httpx",
   "pillow>=13.0.0",

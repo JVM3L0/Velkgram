@@ -363,5 +363,6 @@ def create_app(
             )
         )
     app.include_router(api)
-    mount_spa(app, spa_dir or settings.web_dist)  # last: everything not claimed above is the front
+    if not mount_spa(app, spa_dir or settings.web_dist):  # last: the rest of the site is the front
+        log.warning("front_not_built dist=%s", spa_dir or settings.web_dist)
     return app
