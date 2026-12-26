@@ -220,6 +220,7 @@ async def run(
         sleep,
         retention_days=settings.retention_days,
         app_timezone=settings.app_timezone,
+        on_offer_created=enricher.wake if enricher is not None else None,
     )
     if enricher is not None:
         enricher.start()

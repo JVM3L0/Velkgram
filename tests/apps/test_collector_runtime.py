@@ -30,7 +30,7 @@ from velkgram.apps.notifier_wiring import ChatHolder
 from velkgram.apps.storage import MIGRATION_PACKAGES
 from velkgram.ingestion import TelegramDeferred
 from velkgram.shared.config import Settings
-from velkgram.shared.events import ChannelsChanged, MessageData, WishlistChanged
+from velkgram.shared.events import ChannelsChanged, MessageData, OfferCreated, WishlistChanged
 
 
 @pytest.fixture
@@ -600,3 +600,33 @@ async def test_sigterm_cancels_run_so_its_cleanup_runs_and_main_returns(
     os.kill(os.getpid(), signal.SIGTERM)
     await asyncio.wait_for(task, timeout=5)  # returns normally: no CancelledError escapes
     assert cleaned == [1]
+
+
+async def test_run_wakes_the_enricher_when_an_offer_is_created(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built: list[Collector] = []
+    original = Collector.start
+
+    async def start(self: Collector) -> None:
+        await original(self)
+        built.append(self)
+
+    monkeypatch.setattr(Collector, "start", start)
+
+    async def stay_connected() -> None:
+        await asyncio.Event().wait()
+
+    client = _client()
+    client.run_until_disconnected.side_effect = stay_connected
+    host = _Host(_settings(tmp_path))
+    host.wake = lambda: host.events.append("wake")  # type: ignore[method-assign]
+    task = asyncio.create_task(
+        run(_settings(tmp_path), client, notifier=FakeNotifier(), enricher=host)
+    )
+    await _settle()
+    await built[0].bus.publish(OfferCreated(CH, 1, "https://loja.example/p"))
+    await _settle()
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert host.events == ["start", "wake", "stop"]
