@@ -637,3 +637,34 @@ async def test_a_disconnect_without_an_error_ends_run_instead_of_idling(tmp_path
     with pytest.raises(ConnectionError):
         async with asyncio.timeout(5):
             await run(_settings(tmp_path), _client(), notifier=FakeNotifier())
+
+
+async def test_heartbeat_says_reconnecting_while_the_first_connection_hangs(tmp_path: Path) -> None:
+    async def hang() -> None:
+        await asyncio.Event().wait()
+
+    client = _client()
+    client.connect.side_effect = hang
+    client.is_connected.return_value = False
+    task = asyncio.create_task(run(_settings(tmp_path), client, notifier=FakeNotifier()))
+    await _settle()
+    row = _conn(tmp_path).execute("SELECT connection_state FROM collector_heartbeat").fetchone()
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert row is not None and row[0] == "reconnecting"
+
+
+async def test_the_startup_heartbeat_never_overwrites_fatal(tmp_path: Path) -> None:
+    client = _client(authorized=False)
+
+    async def quick_sleep(_: float) -> None:
+        await asyncio.sleep(0)
+
+    task = asyncio.create_task(
+        run(_settings(tmp_path), client, notifier=FakeNotifier(), sleep=quick_sleep)
+    )
+    await _settle()
+    row = _conn(tmp_path).execute("SELECT connection_state FROM collector_heartbeat").fetchone()
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert row is not None and row[0] == "fatal"

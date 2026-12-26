@@ -113,6 +113,16 @@ async def _idle_forever() -> None:
     await asyncio.Event().wait()
 
 
+async def _beat_while_starting(collector: Collector, gateway: TelethonGateway) -> None:
+    """Startup waits out a Telegram outage, so the status page must see a live collector."""
+    while True:
+        try:
+            collector.heartbeat.beat("connected" if gateway.is_connected() else "reconnecting")
+        except Exception:
+            log.exception("startup_heartbeat_failed")
+        await asyncio.sleep(HOUSEKEEPING_INTERVAL_S)
+
+
 async def _notify_start_failure(notifier: Notifier, exc: Exception) -> None:
     try:
         await notifier.notify_system(f"Velkgram: o coletor falhou ao iniciar: {type(exc).__name__}")
@@ -226,12 +236,14 @@ async def run(
         enricher.start()
     try:
         tasks: list[asyncio.Task[None]] = []
+        starting = asyncio.create_task(_beat_while_starting(collector, gateway))
         try:
             if bot is not None:
                 bot.begin_login()  # background; never blocks the user client's startup
             await client.connect()  # type: ignore[misc]
             await client.catch_up()  # type: ignore[misc]
             if not await client.is_user_authorized():
+                starting.cancel()  # before `fatal`, whose heartbeat must be the last one
                 await collector.fatal("session not authorized")
             else:
                 if holder is not None:
@@ -246,17 +258,20 @@ async def run(
                     if not is_auth_fatal(exc):
                         await _notify_start_failure(notifier_, exc)
                     raise
+                starting.cancel()  # the housekeeping loop beats from here on
                 tasks = run_loops(collector, signal, sleep)
                 await client.run_until_disconnected()  # type: ignore[misc]
                 # Only an invalid session idles below; any other end must restart the process.
                 raise ConnectionError("telegram client disconnected")
         except Exception as exc:
+            starting.cancel()
             if not is_auth_fatal(exc):
                 log.exception("collector_crashed")
                 raise
             log.error("auth_fatal", extra={"reason": str(exc)})
             await collector.fatal(str(exc))
         finally:
+            starting.cancel()
             for t in tasks:
                 t.cancel()
             try:
