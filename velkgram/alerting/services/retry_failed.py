@@ -10,13 +10,13 @@ from velkgram.alerting.domain.dedup import DedupCache, rule_for_key
 from velkgram.alerting.domain.models import Alert, AlertMessage, AlertStatus
 from velkgram.alerting.ports.notifier import Notifier
 from velkgram.alerting.ports.repository import AlertRepository
-from velkgram.alerting.services.notify import send_with_retry
+from velkgram.alerting.services.notify import delivery_budget, send_with_retry
 from velkgram.shared.ports import Clock
 
 log = logging.getLogger(__name__)
 
 _MAX_AGE = timedelta(minutes=30)
-_STUCK_AFTER = timedelta(seconds=15)
+_STUCK_MARGIN = timedelta(seconds=10)  # database writes and scheduling around the send
 # Longest dedup window (coupon rule); `DedupCache.find` enforces each rule's own window.
 _WARM_WINDOW = timedelta(days=3)
 
@@ -32,10 +32,13 @@ async def retry_failed(
     """Retry recent failed/stuck alerts and expire old ones; return (sent, expired)."""
     now = clock.now()
     cutoff = now - _MAX_AGE
+    # Until its first delivery must have ended, a pending alert is in flight, not a crash leftover:
+    # sending it here would deliver it twice.
+    stuck_after = timedelta(seconds=delivery_budget(notifier)) + _STUCK_MARGIN
     candidates = {
         a.id: a
         for a in (
-            *repo.list_retryable(since=cutoff, stuck_before=now - _STUCK_AFTER),
+            *repo.list_retryable(since=cutoff, stuck_before=now - stuck_after),
             *repo.list_failed_before(cutoff),
         )
         if a.id is not None

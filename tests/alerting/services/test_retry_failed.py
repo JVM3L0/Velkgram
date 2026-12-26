@@ -155,3 +155,20 @@ async def test_on_alert_sent_called_once_per_successful_retry() -> None:
         on_alert_sent=lambda: calls.append(1),
     )
     assert len(calls) == 2
+
+
+async def test_pending_alert_still_inside_its_delivery_budget_is_left_alone() -> None:
+    # Three attempts of 15 s plus the pauses: a slow first send is not a crash leftover.
+    repo, notifier = InMemoryAlertRepository(), FakeNotifier()
+    notifier.attempt_timeout = 15.0  # type: ignore[attr-defined]
+    repo.add(_alert(AlertStatus.pending, timedelta(seconds=48)))
+    assert await _run(repo, notifier) == (0, 0)
+    assert notifier.sent == []
+
+
+async def test_pending_alert_past_its_delivery_budget_is_retried() -> None:
+    repo, notifier = InMemoryAlertRepository(), FakeNotifier()
+    notifier.attempt_timeout = 15.0  # type: ignore[attr-defined]
+    repo.add(_alert(AlertStatus.pending, timedelta(seconds=70)))
+    assert await _run(repo, notifier) == (1, 0)
+    assert len(notifier.sent) == 1

@@ -10,6 +10,7 @@ from velkgram.alerting.ports.notifier import NotConfigured, Notifier, NotifierEr
 log = logging.getLogger(__name__)
 
 DEFAULT_ATTEMPT_TIMEOUT_S = 1.5
+RETRY_DELAYS_S = (1.0, 3.0)
 
 
 def attempt_budget(notifier: object, default: float = DEFAULT_ATTEMPT_TIMEOUT_S) -> float:
@@ -18,11 +19,16 @@ def attempt_budget(notifier: object, default: float = DEFAULT_ATTEMPT_TIMEOUT_S)
     return own if isinstance(own, int | float) and not isinstance(own, bool) else default
 
 
+def delivery_budget(notifier: object) -> float:
+    """The longest `send_with_retry` can take with its defaults, in seconds."""
+    return attempt_budget(notifier) * (len(RETRY_DELAYS_S) + 1) + sum(RETRY_DELAYS_S)
+
+
 async def send_with_retry(
     notifier: Notifier,
     message: AlertMessage,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-    delays: tuple[float, ...] = (1.0, 3.0),
+    delays: tuple[float, ...] = RETRY_DELAYS_S,
     attempt_timeout: float = DEFAULT_ATTEMPT_TIMEOUT_S,
 ) -> tuple[bool, int, str | None]:
     """Return (ok, attempts, last_error); never raises."""
