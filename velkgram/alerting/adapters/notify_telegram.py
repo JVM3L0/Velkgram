@@ -45,6 +45,7 @@ class TelegramBotNotifier:
             "AccessTokenInvalidError",
             "AuthKeyDuplicatedError",
             "SessionRevokedError",
+            "ConnectionError",  # Telethon gave up reconnecting: only a new start revives it
         }
     )
 

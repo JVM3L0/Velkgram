@@ -216,6 +216,18 @@ async def test_lost_authorization_disconnects_client(env: Env) -> None:
     assert env.client.disconnects == 1
 
 
+async def test_a_dropped_connection_logs_in_again(env: Env) -> None:
+    # Telethon gave up reconnecting: the client stays dead until someone starts it again.
+    await env.notifier.notify(MSG)
+    env.client.send_error = ConnectionError("Cannot send requests while disconnected")
+    with pytest.raises(NotifierError, match="ConnectionError"):
+        await env.notifier.notify(MSG)
+    env.client.send_error = None
+    env.mono.value = 60.0
+    await env.notifier.notify(MSG)
+    assert len(env.client.start_calls) == 2
+
+
 async def test_system_alert_with_hung_send_times_out(env: Env) -> None:
     env.client.send_gate = asyncio.Event()
     env.notifier.SYSTEM_TIMEOUT_S = 0.05

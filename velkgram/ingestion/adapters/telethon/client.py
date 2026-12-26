@@ -13,10 +13,15 @@ _AUTH_FATAL = (
 )
 
 
-def build_client(settings: Settings) -> TelegramClient:
+_RECONNECT_DELAY_S = 5
+
+
+def build_client(settings: Settings, *, keep_reconnecting: bool = False) -> TelegramClient:
     """Build an unconnected client. After `connect()` the caller awaits `client.catch_up()`.
 
     A StringSession keeps no update state across restarts, so backfill is the real recovery path.
+    `keep_reconnecting` is for the collector: it waits out a Telegram outage of any length, since
+    exiting would take the web down with it and use up the platform's restarts.
     """
     if settings.tg_api_id is None or settings.tg_api_hash is None:
         raise ValueError("TG_API_ID and TG_API_HASH are required")
@@ -25,6 +30,8 @@ def build_client(settings: Settings) -> TelegramClient:
         settings.tg_api_id,
         settings.tg_api_hash,
         flood_sleep_threshold=60,
+        connection_retries=None if keep_reconnecting else 5,  # type: ignore[arg-type]
+        retry_delay=_RECONNECT_DELAY_S if keep_reconnecting else 1,
     )
 
 

@@ -593,7 +593,7 @@ async def test_sigterm_cancels_run_so_its_cleanup_runs_and_main_returns(
 
     monkeypatch.setattr(collector_main, "run", fake_run)
     monkeypatch.setattr(collector_main, "load_settings", lambda env: _settings(tmp_path))
-    monkeypatch.setattr(collector_main, "build_client", lambda settings: object())
+    monkeypatch.setattr(collector_main, "build_client", lambda settings, **_: object())
     monkeypatch.setattr(collector_main, "configure_logging", lambda level: None)
     task = asyncio.create_task(collector_main.main())
     await _settle()
@@ -630,3 +630,10 @@ async def test_run_wakes_the_enricher_when_an_offer_is_created(
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
     assert host.events == ["start", "wake", "stop"]
+
+
+async def test_a_disconnect_without_an_error_ends_run_instead_of_idling(tmp_path: Path) -> None:
+    # Idling is for invalid sessions only: here nobody was told, so the supervisor must restart.
+    with pytest.raises(ConnectionError):
+        async with asyncio.timeout(5):
+            await run(_settings(tmp_path), _client(), notifier=FakeNotifier())

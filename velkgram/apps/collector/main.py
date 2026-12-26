@@ -248,6 +248,8 @@ async def run(
                     raise
                 tasks = run_loops(collector, signal, sleep)
                 await client.run_until_disconnected()  # type: ignore[misc]
+                # Only an invalid session idles below; any other end must restart the process.
+                raise ConnectionError("telegram client disconnected")
         except Exception as exc:
             if not is_auth_fatal(exc):
                 log.exception("collector_crashed")
@@ -284,7 +286,11 @@ async def main() -> None:
 
     loop.add_signal_handler(signal.SIGTERM, on_sigterm)
     try:
-        await run(settings, build_client(settings), enricher=EnricherHost(settings))
+        await run(
+            settings,
+            build_client(settings, keep_reconnecting=True),
+            enricher=EnricherHost(settings),
+        )
     except asyncio.CancelledError:
         if not terminated:
             raise

@@ -1,17 +1,22 @@
+import logging
+from collections import defaultdict
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from telethon import errors
+from telethon.network.mtprotosender import MTProtoSender
 from telethon.tl import functions, types
 
 from tests.fakes.clock import FakeClock
 from tests.fixtures.telegram.factories import make_message
-from velkgram.ingestion.adapters.telethon.client import is_auth_fatal
+from velkgram.ingestion.adapters.telethon.client import build_client, is_auth_fatal
 from velkgram.ingestion.adapters.telethon.gateway import TelethonGateway
 from velkgram.ingestion.ports.telegram import ChannelResolutionError, TelegramDeferred
+from velkgram.shared.config import Settings
 
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 
@@ -135,11 +140,32 @@ async def test_latest_message_id_and_connected_and_warm() -> None:
 
     client.iter_messages = MagicMock(side_effect=gen)
     client.is_connected = MagicMock(return_value=True)
+    client._sender = MagicMock()
     gw = _gw(client)
     assert await gw.latest_message_id(-1000000000042) == 9
     assert gw.is_connected() is True
     await gw.warm_entity_cache()
     client.get_dialogs.assert_awaited_once()
+
+
+def test_is_connected_is_false_while_telethon_is_reconnecting() -> None:
+    # Telethon's own `is_connected` only says the user asked to connect. A real sender is used, so
+    # an upgrade that renames its internals fails here.
+    sender = MTProtoSender(None, loggers=defaultdict(lambda: logging.getLogger("telethon")))
+    sender._user_connected = True
+    sender._connection = MagicMock(_connected=True)
+    client = MagicMock(_sender=sender)
+    client.is_connected = sender.is_connected
+    assert _gw(client).is_connected() is True
+    sender._connection._connected = False  # the socket dropped; retries are running
+    assert client.is_connected() is True
+    assert _gw(client).is_connected() is False
+
+
+async def test_the_collector_client_never_gives_up_reconnecting(tmp_path: Path) -> None:
+    settings = Settings(db_path=tmp_path / "v.db", tg_api_id=1, tg_api_hash="h")
+    assert build_client(settings, keep_reconnecting=True)._connection_retries is None
+    assert build_client(settings)._connection_retries == 5  # an interactive login must fail
 
 
 def test_is_auth_fatal() -> None:

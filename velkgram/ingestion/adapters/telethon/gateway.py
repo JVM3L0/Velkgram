@@ -94,4 +94,8 @@ class TelethonGateway:
         await self._client.get_dialogs()
 
     def is_connected(self) -> bool:
-        return bool(self._client.is_connected())
+        """False while Telethon reconnects too: its own flag stays True until it gives up."""
+        if not self._client.is_connected():
+            return False
+        sender: Any = getattr(self._client, "_sender", None)
+        return bool(sender._transport_connected())
